@@ -112,5 +112,5 @@ fix 闭环                按 qa/fix_queue.jsonl 只改问题段（fix_001.jsonl
 
 - 对照表见 `references/SCORING_ALIGNMENT.md`（实际效果 40 / 使用增益 25 / 创新增益 15 / 可靠体验 10 / 生态贡献 10 逐项映射到产物与复算方式）。
 - 平台 3 个固定案例及其白板/得分由评测方提供；本提交不含、也无法预先读取其正式答案。示例与自测只证明流程可运行、指标可复算、示例上有真实改善，**不代表平台正式成绩**；正式表现以平台运行与评审为准。
-- **GitHub 公开链接**：本次未附 `GITHUB_URL.txt`——本机没有 GitHub 发布凭据（未登录 `gh`、无可用 token），为避免提交无效/伪造链接而不放置；若提交前已有公开仓库，可将链接写入根目录 `GITHUB_URL.txt` 第一行（第二行可写 `SKILL.md`）。
+- **GitHub 公开链接**：已提供公开仓库 **https://github.com/Bitviwa/paper-translation-evidence**（`GITHUB_URL.txt` 位于提交根目录，第一行为仓库链接，第二行为 `SKILL.md`）；仓库包含本提交全部 41 个文本文件，已用未登录访问核验可打开并看到作品。
 - 已知限制：PDF 抽取对合并单元格表格、跨页表头、small caps、图内公式仍可能丢失结构；线索词/长度比/重复检测为启发式复核提示（可能漏报/误报）；Gate PASS 表示规则层无阻断项，不等同于出版级人工终审。以上均写入 `references/PROTOCOL.md §5` 与每次运行的 `result.json.limitations`。

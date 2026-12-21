@@ -22,7 +22,7 @@
 | 生态贡献（10） | 文档完整性 3 | `SKILL.md` + `README.md` + `references/` 四份（规则/契约/协议/适配）+ `SUBMISSION.md`；写清依赖、输入要求、术语表格式、段号/对齐约定、未译标注规则、限制与维护 | 文件清单见 `README.md` |
 | | 资源可复用性 4 | 14 个脚本（含公共库）可在新学科文献直接复用（只换术语表）；`assets/glossary_seed.csv` 种子、`cue_lexicon.json` 词表、`templates/` 模板；`verify.py` 可独立作为任意译文质量门；换语言对参数化；`SCORING_ALIGNMENT.md` 可作验收集 | 复制 `submission/` 到 `/skills/weekly-skill` 即可在任意 `/input` 运行；`examples/demo_commands.md` |
 | | 分享推广价值 3 | 最小调用示例（标注“示例”）、基线对照、反例测试、HTML 对照页（可离线打开/打印/筛选）；方法不依赖特定模型或私有 API；`README.md` 提供分享与二次开发说明 | `examples/`、`bilingual.html` |
-| GitHub 公开链接（+5） | 链接有效 | **本次未提供**：本机无 GitHub 发布凭据（未登录 CLI/无 token），为避免伪造无效链接未放置 `GITHUB_URL.txt`；如人工提交时已有仓库，请把公开链接写入根目录 `GITHUB_URL.txt` 第一行（第二行可写 `SKILL.md`） | — |
+| GitHub 公开链接（+5） | 链接有效 | 已提供公开仓库 **https://github.com/Bitviwa/paper-translation-evidence**（提交根目录 `GITHUB_URL.txt` 第一行写仓库链接、第二行写 `SKILL.md`）；仓库含全部提交文件，已用未登录访问核验可打开并看到作品 | 直接访问仓库首页与 `SKILL.md` / `SUBMISSION.md` |
 
 ## 2. 对照自测（示例节选，非正式案例）
 
