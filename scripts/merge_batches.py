@@ -109,6 +109,18 @@ def _normalize_records(records, source_name):
         if isinstance(tr, (list, tuple)):
             tr = " ".join(str(x) for x in tr)
         tr = str(tr).strip()
+        # sentence-level alignment: accept a sentences list (each translation of one source sentence)
+        raw_sents = r.get("sentences")
+        norm_sents = []
+        if isinstance(raw_sents, (list, tuple)):
+            for x in raw_sents:
+                if isinstance(x, dict):
+                    x = x.get("translation") or x.get("text") or x.get("zh") or ""
+                norm_sents.append(str(x).strip() if x is not None else "")
+        if norm_sents and not any(norm_sents):
+            norm_sents = []
+        if norm_sents and not tr:
+            tr = " ".join(x for x in norm_sents if x)
         unc = r.get("uncertainty", [])
         if isinstance(unc, str):
             unc = [{"type": "other", "detail": unc}] if unc.strip() else []
@@ -128,14 +140,17 @@ def _normalize_records(records, source_name):
         notes = r.get("notes", "")
         if isinstance(notes, list):
             notes = "; ".join(str(x) for x in notes)
-        out.append({
+        rec_out = {
             "id": sid.strip(),
             "translation": tr,
             "notes": str(notes or "").strip(),
             "uncertainty": norm_unc,
             "revised": bool(r.get("revised", False)),
             "source_file": source_name,
-        })
+        }
+        if norm_sents:
+            rec_out["sentences"] = norm_sents
+        out.append(rec_out)
     return out, bad
 
 

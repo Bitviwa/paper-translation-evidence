@@ -103,58 +103,73 @@ def render_packet(batch_no, total_batches, batch_segs, ctx, glossary_rows, targe
                   part_path, work_hint):
     lines = []
     lang_label = LANG_LABEL.get(target_lang, target_lang)
-    lines.append(f"# \u7ffb\u8bd1\u6279\u6b21 {batch_no:03d} / {total_batches:03d} \u2014 \u81ea\u5305\u542b\u4efb\u52a1\u5305\n")
-    lines.append(f"\u4efb\u52a1\uff1a\u5c06\u4e0b\u5217 {len(batch_segs)} \u4e2a\u6bb5\u843d\u4ece\u539f\u6587\u5b8c\u6574\u3001\u51c6\u786e\u5730\u7ffb\u8bd1\u4e3a**{lang_label}**\uff0c\u5e76\u628a\u7ed3\u679c\u5199\u5165 `{part_path}`\uff08UTF-8\uff0cJSONL\uff09\u3002\n")
+    lines.append(f"# 翻译批次 {batch_no:03d} / {total_batches:03d} — 自包含任务包\n")
+    lines.append(f"任务：将下列 {len(batch_segs)} 个段落从原文完整、准确地翻译为**{lang_label}**，并把结果写入 `{part_path}`（UTF-8，JSONL）。\n")
 
-    lines.append("## \u8f93\u51fa\u683c\u5f0f\uff08\u5fc5\u987b\u4e25\u683c\u9075\u5b88\uff09\n")
-    lines.append("- \u6bcf\u884c\u4e00\u4e2a JSON \u5bf9\u8c61\uff1a`{\"id\":\"S001\",\"translation\":\"\u2026\",\"notes\":\"\u2026\",\"uncertainty\":[]}`\uff08\u6309\u4e0b\u9762\u6bb5\u843d\u987a\u5e8f\uff0c\u6bcf\u4e2a ID \u6070\u597d\u4e00\u6b21\uff09\u3002")
-    lines.append("- \u4e0d\u8981\u8f93\u51fa Markdown \u4ee3\u7801\u5757\u3001\u4e0d\u8981\u52a0\u89e3\u91ca\u6587\u5b57\u3001\u4e0d\u8981\u6539\u5199 ID\uff1bJSON \u5b57\u7b26\u4e32\u5185\u7684\u5f15\u53f7/\u6362\u884c\u7b26\u5fc5\u987b\u6b63\u786e\u8f6c\u4e49\u3002")
-    lines.append("- `notes`\uff1a\u7b80\u77ed\u8bf4\u660e\u672c\u6bb5\u8bd1\u6cd5\u4f9d\u636e\uff08\u7528\u5230\u54ea\u4e9b\u9501\u5b9a\u672f\u8bed\u3001\u5904\u7406\u4e86\u4ec0\u4e48\u53e5\u5f0f/\u6307\u4ee3/\u9650\u5b9a\u6761\u4ef6\uff09\uff0c\u53ef\u7a7a\u3002")
-    lines.append("- `uncertainty`\uff1a\u5217\u8868\uff0c\u6bcf\u9879 `{\"type\":\"term|formula|ambiguous|ocr|other\",\"detail\":\"\u5177\u4f53\u95ee\u9898\"}`\uff1b\u6ca1\u6709\u5219\u4e3a `[]`\u3002\u8bd1\u4e0d\u51c6/\u6b8b\u7f3a\u5904\u5728\u8bd1\u6587\u4e2d\u7528 `\u3014\u8bd1\u540d\u5f85\u6838: \u2026\u3015` \u6216 `\u3014\u539f\u6587\u4e0d\u6e05: \u2026\u3015` \u6807\u51fa\uff0c\u4e0d\u5f97\u542b\u7cca\u5e26\u8fc7\u3002\n")
+    lines.append("## 输出格式（必须严格遵守）\n")
+    lines.append('- 每行一个 JSON 对象：`{"id":"S001","translation":"…","sentences":["第1句译文","第2句译文"],"notes":"…","uncertainty":[]}`（按下面段落顺序，每个 ID 恰好一次）。')
+    lines.append("- 不要输出 Markdown 代码块、不要加解释文字、不要改写 ID；JSON 字符串内的引号/换行符必须正确转义。")
+    lines.append("- **句级对齐（强制）**：任务包对多句段落给出了源句切分 `[1] [2] …`。此时必须输出 `sentences` 数组：长度与源句数完全一致、顺序一一对应，每项是对应源句的完整译文，不得合并、拆分或漏句；`translation` 为各句译文按序拼接后的整段译文。只有 1 句的段落可省略 `sentences`，仅给 `translation`；表格段不需要 `sentences`。")
+    lines.append("- `notes`：**必填**，至少写 1 条本段译法依据（术语锁定、指代/否定/限定处理、保留的引用/公式/数字等），禁止留空。")
+    lines.append('- `uncertainty`：列表，每项 `{"type":"term|formula|ambiguous|ocr|other","detail":"具体问题"}`；没有则为 `[]`。译不准/残缺处在译文中用 `〔译名待核: …〕` 或 `〔原文不清: …〕` 标出，不得含糊带过。\n')
 
-    lines.append("## \u7ffb\u8bd1\u7ea6\u675f\uff08\u54c1\u8d28\u4e0e\u4e00\u81f4\u6027\uff09\n")
-    lines.append("1. **\u5b8c\u6574\u7ffb\u8bd1**\uff1a\u9010\u53e5\u5bf9\u5e94\uff0c\u4e0d\u6f0f\u53e5\u3001\u4e0d\u5408\u5e76\u3001\u4e0d\u6458\u8981\u3001\u4e0d\u6539\u5199\u3001\u4e0d\u81ea\u52a8\u8865\u5145\u539f\u6587\u6ca1\u6709\u7684\u5185\u5bb9\uff1b\u4fdd\u7559\u539f\u6587\u7684\u4fdd\u7559\u6001\u5ea6\u4e0e\u8bed\u6c14\uff08\u53ef\u80fd/\u53ef\u80fd\u4f1a/\u63d0\u793a/\u53ef\u80fd\u8868\u660e \u2260 \u8bc1\u660e\uff09\u3002")
-    lines.append("2. **\u672f\u8bed\u9501\u5b9a**\uff1a\u4e0b\u8868\u4e2d\u51fa\u73b0\u4e8e\u672c\u6bb5\u7684\u672f\u8bed\uff0c\u8bd1\u6587\u5fc5\u987b**\u9010\u5b57**\u4f7f\u7528\u201c\u9501\u5b9a\u8bd1\u540d\u201d\uff0c\u4e0d\u5f97\u7528\u540c\u4e49\u66ff\u6362\u8bcd\uff1b\u7981\u7528\u8bd1\u540d\u4e00\u5f8b\u4e0d\u5f97\u51fa\u73b0\u3002\u672a\u5728\u8868\u4e2d\u7684\u672f\u8bed\uff0c\u540c\u4e00\u672f\u8bed\u5728\u672c\u6bb5\u4e0e\u540e\u6587\u4fdd\u6301\u4e00\u81f4\uff0c\u5e76\u5728 `notes` \u4e2d\u8bf4\u660e\u5019\u9009\u8bd1\u6cd5\u3002")
-    lines.append("3. **\u6570\u5b57\u4e0e\u5355\u4f4d**\uff1a\u6240\u6709\u6570\u503c\u3001\u767e\u5206\u6bd4\u3001\u8303\u56f4\u3001P \u503c\u3001n\u3001\u7f6e\u4fe1\u533a\u95f4\u3001\u00b1\u3001\u5355\u4f4d\u3001\u5e74\u4efd\u4e0e\u7248\u672c\u53f7\u4e0e\u539f\u6587\u5b8c\u5168\u4e00\u81f4\uff08\u4f7f\u7528\u963f\u62c9\u4f2f\u6570\u5b57\u4e0e\u539f\u5355\u4f4d\u7b26\u53f7\uff0c\u4e0d\u6362\u7b97\u3001\u4e0d\u56db\u820d\u4e94\u5165\uff09\u3002")
-    lines.append("4. **\u5f15\u7528\u4e0e\u4ea4\u53c9\u5f15\u7528**\uff1a\u4fdd\u7559 `[12]`\u3001`[1\u20133]`\u3001`(Author et al., 2020)` \u7b49\u6587\u732e\u6807\u8bb0\u539f\u6837\uff1b`Fig. 2`\u2192`\u56fe 2`\u3001`Table 1`\u2192`\u8868 1`\u3001`Eq. (3)`\u2192`\u5f0f (3)`\u3001`Section 4.2`\u2192`\u7b2c 4.2 \u8282`\uff0c\u7f16\u53f7\u4e0d\u53d8\u3002")
-    lines.append("5. **\u516c\u5f0f\u4fdd\u62a4**\uff1a\u884c\u5185\u516c\u5f0f\uff08`$...$`\u3001`\\(...\\)`\u3001`\\[...\\]`\u3001`\\begin{...}...\\end{...}`\uff09\u539f\u6837\u62f7\u8d1d\uff0c\u4e0d\u7ffb\u8bd1\u53d8\u91cf\u540d\u3001\u4e0d\u6539\u7b26\u53f7\uff1b\u516c\u5f0f\u7f16\u53f7\u5982 `(1)` \u4fdd\u7559\u3002")
-    lines.append("6. **\u6807\u9898/\u56fe\u8868\u9898\u6ce8/\u8868\u683c**\uff1a\u6807\u9898\u3001\u5c0f\u8282\u6807\u9898\u3001\u56fe\u8868\u9898\u6ce8\u4e0e\u8868\u5934/\u5355\u5143\u683c\u5747\u5b8c\u6574\u7ffb\u8bd1\uff1b\u8868\u683c\u4fdd\u7559\u884c\u5217\u987a\u5e8f\u4e0e\u6570\u503c\u3001\u7b26\u53f7\uff08`|`\u3001\u5236\u8868\u7b26\u3001\u6362\u884c\uff09\u3002")
-    lines.append("7. **\u4e13\u6709\u540d\u8bcd**\uff1a\u4f5c\u8005\u59d3\u540d\u3001\u673a\u6784\u540d\u3001\u57fa\u56e0/\u86cb\u767d/\u8f6f\u4ef6\u540d\u4fdd\u7559\u539f\u6587\uff1b\u9996\u6b21\u51fa\u73b0\u7684\u7f29\u5199\u7528\u201c\u4e2d\u6587\u5168\u79f0\uff08English Full Name, ABBR\uff09\u201d\uff0c\u540e\u7eed\u7528\u9501\u5b9a\u8bd1\u540d\u6216\u7f29\u5199\u3002")
-    lines.append("8. **\u4e0d\u6d6e\u5938**\uff1a\u4fdd\u7559\u5426\u5b9a\u3001\u9650\u5b9a\u6761\u4ef6\u3001\u56e0\u679c/\u8ba9\u6b65\u5173\u7cfb\uff08not/only/except/unless/although/however/because/lead to \u7b49\uff09\uff1b\u4e0d\u628a\u76f8\u5173\u6027\u8bf4\u6210\u56e0\u679c\uff0c\u4e0d\u628a\u76f8\u5173\u8bf4\u6210\u8bc1\u660e\u3002\n")
+    lines.append("## 翻译约束（品质与一致性）\n")
+    lines.append("1. **完整翻译**：逐句对应，不漏句、不合并、不摘要、不改写、不自动补充原文没有的内容；保留原文的保留态度与语气（可能/可能会/提示/可能表明 ≠ 证明）。每个多句段的 `sentences` 必须与源句一一对应。")
+    lines.append("2. **术语锁定**：下表中出现于本段的术语，译文必须**逐字**使用“锁定译名”，不得用同义替换词；禁用译名一律不得出现。未在表中的术语，同一术语在本段与后文保持一致，并在 `notes` 中说明候选译法。")
+    lines.append("3. **数字与单位**：所有数值、百分比、范围、P 值、n、置信区间、±、单位、年份与版本号与原文完全一致（使用阿拉伯数字与原单位符号，不换算、不四舍五入）。")
+    lines.append("4. **引用与交叉引用**：保留 `[12]`、`[1–3]`、`(Author et al., 2020)` 等文献标记原样；`Fig. 2`→`图 2`、`Table 1`→`表 1`、`Eq. (3)`→`式 (3)`、`Section 4.2`→`第 4.2 节`，编号不变。")
+    lines.append("5. **公式保护**：行内公式（`$...$`、`\\(...\\)`、`\\[...\\]`、`\\begin{...}...\\end{...}`）原样拷贝，不翻译变量名、不改符号；公式编号如 `(1)` 保留。")
+    lines.append("6. **标题/图表题注/表格**：标题、小节标题、图表题注与表头/单元格均完整翻译；表格保留行列结构、每行的 `|` 分隔与数值，不要把多行合并成一行（表格段不需要 `sentences` 数组）。")
+    lines.append("7. **专有名词**：作者姓名、机构名、基因/蛋白/软件名保留原文；首次出现的缩写用“中文全称（English Full Name, ABBR）”，后续用锁定译名或缩写。")
+    lines.append("8. **不浮夸**：保留否定、限定条件、因果/让步关系（not/only/except/unless/although/however/because/lead to 等）；不把相关性说成因果，不把相关说成证明。\n")
 
-    lines.append("## \u9501\u5b9a\u672f\u8bed\u8868\uff08\u5fc5\u987b\u6267\u884c\uff09\n")
+    lines.append("## 锁定术语表（必须执行）\n")
     if glossary_rows:
-        lines.append("| \u539f\u6587\u672f\u8bed | \u9501\u5b9a\u8bd1\u540d\uff08\u5fc5\u7528\uff09 | \u7981\u7528\u8bd1\u540d | \u5907\u6ce8 |")
+        lines.append("| 原文术语 | 锁定译名（必用） | 禁用译名 | 备注 |")
         lines.append("|---|---|---|---|")
         for e in glossary_rows:
-            forb = "\u3001".join(e.get("forbidden_variants") or []) or "\u2014"
-            note = (e.get("notes") or "").replace("|", "/")[:60] or "\u2014"
+            forb = "、".join(e.get("forbidden_variants") or []) or "—"
+            note = (e.get("notes") or "").replace("|", "/")[:60] or "—"
             lines.append(f"| {e['source_term']} | {e['translation']} | {forb} | {note} |")
     else:
-        lines.append("\uff08\u672c\u6b21\u4efb\u52a1\u672a\u63d0\u4f9b\u9501\u5b9a\u672f\u8bed\u8868\uff1b\u8bf7\u81ea\u884c\u4fdd\u6301\u672f\u8bed\u4e00\u81f4\uff0c\u5e76\u5728 notes \u4e2d\u8bb0\u5f55\u5173\u952e\u8bd1\u540d\u4f9d\u636e\u3002\uff09")
+        lines.append("（本次任务未提供锁定术语表；请自行保持术语一致，并在 notes 中记录关键译名依据。）")
     lines.append("")
     if ctx.get("previous_source"):
-        lines.append("## \u4e0a\u6587\u951a\u70b9\uff08\u53ea\u4f9b\u8854\u63a5\u53c2\u8003\uff0c\u4e0d\u5f97\u91cd\u590d\u7ffb\u8bd1\uff09\n")
-        lines.append(f"- \u4e0a\u4e00\u6bb5\uff08{ctx.get('previous_locator', '')}\uff09\u672b\u5c3e\uff1a{ctx['previous_source']}")
+        lines.append("## 上文锚点（只供衔接参考，不得重复翻译）\n")
+        lines.append(f"- 上一段（{ctx.get('previous_locator', '')}）末尾：{ctx['previous_source']}")
         if ctx.get("previous_section"):
-            lines.append(f"- \u5f53\u524d\u7ae0\u8282\uff1a{ctx['previous_section']}")
+            lines.append(f"- 当前章节：{ctx['previous_section']}")
         lines.append("")
 
-    lines.append("## \u5f85\u7ffb\u8bd1\u6bb5\u843d\n")
+    lines.append("## 待翻译段落\n")
     hits_compiled = compile_glossary(glossary_rows) if glossary_rows else []
     for seg in batch_segs:
-        tag = "\u53ef\u7ffb\u8bd1" if seg.get("translatable", True) else "\u4fdd\u7559\u539f\u6587"
-        flags = ("\uff1bflags: " + ", ".join(seg.get("flags", []))) if seg.get("flags") else ""
-        lines.append(f"### {seg['id']} | {seg['locator']} | {seg['type']} | {seg['word_count']}w | {tag}{flags}")
+        tag = "可翻译" if seg.get("translatable", True) else "保留原文"
+        flags = ("；flags: " + ", ".join(seg.get("flags", []))) if seg.get("flags") else ""
+        sents = seg.get("sentences") or []
+        extra = f" | {len(sents)}句" if len(sents) >= 2 else ""
+        lines.append(f"### {seg['id']} | {seg['locator']} | {seg['type']} | {seg['word_count']}w{extra} | {tag}{flags}")
         hits = find_hits_in_text(seg["source"], hits_compiled) if hits_compiled else []
         if hits:
-            hit_str = "\uff1b".join(f"{h['source_term']} \u2192 {h['translation']}\u00d7{h['count']}" for h in hits)
-            lines.append(f"\u672c\u6bb5\u547d\u4e2d\u9501\u5b9a\u672f\u8bed\uff1a{hit_str}")
+            hit_str = "；".join(f"{h['source_term']} → {h['translation']}×{h['count']}" for h in hits)
+            lines.append(f"本段命中锁定术语：{hit_str}")
         lines.append("")
-        lines.append("> " + seg["source"].replace("\n", " "))
+        if seg.get("type") == "table":
+            lines.append("表格块（保留每行 `|` 结构与数值，翻译表头与文字单元格）：")
+            lines.append("")
+            lines.append("```text")
+            lines.append(seg["source"])
+            lines.append("```")
+        elif len(sents) >= 2:
+            lines.append(f"源句切分（共 {len(sents)} 句；请输出长度为 {len(sents)} 的 `sentences` 数组，逐句对应）：")
+            lines.append("")
+            for k, sent in enumerate(sents, 1):
+                lines.append(f"[{k}] {sent}")
+        else:
+            lines.append("> " + seg["source"].replace("\n", " "))
         lines.append("")
     lines.append("---\n")
-    lines.append(f"\u73b0\u5728\u8bf7\u7ffb\u8bd1\u4ee5\u4e0a {len(batch_segs)} \u4e2a\u6bb5\u843d\uff0c\u5e76\u5c06 JSONL \u5199\u5165\uff1a`{part_path}`\u3002\u5199\u5b8c\u540e\u81ea\u68c0\uff1a\u6bcf\u4e2a ID \u90fd\u6709\u975e\u7a7a\u8bd1\u6587\u3001JSON \u53ef\u89e3\u6790\u3001\u672a\u9057\u6f0f\u6570\u5b57/\u5f15\u7528/\u516c\u5f0f\u3002")
+    lines.append(f"现在请翻译以上 {len(batch_segs)} 个段落，并将 JSONL 写入：`{part_path}`。写完后自检：每个 ID 都有非空译文、多句段的 sentences 长度等于源句数、notes 非空、JSON 可解析、未遗漏数字/引用/公式。")
     return "\n".join(lines) + "\n"
 
 
@@ -167,6 +182,7 @@ def main(argv=None):
     ap.add_argument("--out-dir", default="")
     ap.add_argument("--max-words", type=int, default=650)
     ap.add_argument("--max-batches", type=int, default=28)
+    ap.add_argument("--request-budget", type=int, default=64, help="Total model-request budget per case; planning keeps ~2 requests/batch + overhead inside it")
     ap.add_argument("--target-lang", default="zh")
     ap.add_argument("--ids", default="", help="Optional subset, e.g. S001-S012,S020")
     ap.add_argument("--full-glossary-limit", type=int, default=35)
@@ -194,11 +210,16 @@ def main(argv=None):
         return 1
 
     total_words = sum(max(1, s["word_count"]) for s in selected)
+    # Each batch needs ~2 requests (read packet + write JSONL); keep ~12 requests for prepare/glossary/verify/fixes.
+    safe_batches = max(4, (max(8, args.request_budget) - 12) // 2)
+    effective_max_batches = min(args.max_batches, safe_batches)
     est_batches = math.ceil(total_words / max(1, args.max_words))
     used_max_words = args.max_words
-    if est_batches > args.max_batches:
-        used_max_words = math.ceil(total_words / args.max_batches) + 1
-    batches = pack_batches(selected, used_max_words, args.max_batches)
+    if est_batches > effective_max_batches:
+        used_max_words = math.ceil(total_words / effective_max_batches) + 1
+    batches = pack_batches(selected, used_max_words, effective_max_batches)
+    if len(batches) > effective_max_batches:
+        print(f"WARNING: only {effective_max_batches} batches fit the request budget; shorten scope or raise --max-words")
 
     # global term frequency for core glossary
     per_seg_hits = segment_hits(segments, glossary) if entries else {}
@@ -215,6 +236,9 @@ def main(argv=None):
         "max_words_per_batch": used_max_words,
         "requested_max_words": args.max_words,
         "max_batches": args.max_batches,
+        "effective_max_batches": effective_max_batches,
+        "request_budget": args.request_budget,
+        "estimated_requests": len(batches) * 2 + 10,
         "total_words": total_words,
         "batch_count": len(batches),
         "skipped_non_translatable": skipped_nontranslatable,

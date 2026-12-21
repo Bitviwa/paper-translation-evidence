@@ -14,7 +14,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-SKILL_VERSION = "1.0.0"
+SKILL_VERSION = "1.1.0"
 SKILL_SLUG = "paper-translation-evidence"
 
 # ---------------------------------------------------------------------------
@@ -217,6 +217,84 @@ def guess_languages(case: dict, task_text: str = ""):
 
 def language_name(code: str) -> str:
     return {"zh": "zh-CN", "en": "en", "ja": "ja", "de": "de", "fr": "fr"}.get(code, code)
+
+
+# ---------------------------------------------------------------------------
+# Sentence segmentation (bilingual, deterministic)
+# ---------------------------------------------------------------------------
+
+EN_ABBREV = {
+    "mr", "mrs", "ms", "dr", "prof", "jr", "sr", "st", "mt", "vs", "etc",
+    "fig", "figs", "eq", "eqs", "ref", "refs", "no", "vol", "pp", "p", "al",
+    "inc", "ltd", "co", "corp", "approx", "cf", "resp", "ed", "eds", "est",
+    "sec", "tab", "ch", "chap", "sect", "e.g", "i.e", "u.s", "u.k", "ph.d",
+}
+
+
+def split_sentences(text: str, lang: str = "en"):
+    """Split a paragraph into sentences without breaking common abbreviations/decimals.
+
+    Deterministic and dependency-free. Used both for sentence-level alignment and
+    for detecting omitted sentences (a translation must account for every source sentence).
+    """
+    t = normalize_ws(text or "")
+    if not t:
+        return []
+    if (lang or "en").lower().startswith("zh") or cjk_count(t) > max(4, len(t) * 0.2):
+        parts = re.split(r"(?<=[\u3002\uff01\uff1f!?])[\"'\u201d\u2019\uff09)\]]*\s*", t)
+        return [p.strip() for p in parts if p.strip()]
+    out = []
+    start = 0
+    i = 0
+    n = len(t)
+    while i < n:
+        ch = t[i]
+        if ch in ".!?":
+            j = i + 1
+            while j < n and t[j] in "\"'\u201d\u2019)]":
+                j += 1
+            rest = t[j:]
+            boundary = (j >= n) or bool(re.match(r"\s+[\"'\u201c\u2018(\[A-Z0-9]", rest))
+            if boundary and ch == ".":
+                m = re.search(r"([A-Za-z]+)\.$", t[start:i + 1])
+                tok = m.group(1).lower() if m else ""
+                # dotted abbreviations like e.g. / i.e. / U.S.: the regex sees only last letter
+                if tok in EN_ABBREV:
+                    i += 1
+                    continue
+                if len(tok) == 1 and j < n:
+                    # initials (J. Smith) and dotted abbreviations; do not split inside a sentence
+                    i += 1
+                    continue
+            if boundary:
+                out.append(t[start:j].strip())
+                start = j
+                i = j
+                continue
+        i += 1
+    tail = t[start:].strip()
+    if tail:
+        out.append(tail)
+    return [p for p in out if p]
+
+
+def normalize_math_span(inner: str) -> str:
+    """Normalise semantically-equivalent LaTeX/Unicode math so cosmetic variants do not fail QA."""
+    s = inner or ""
+    s = s.replace("\u2212", "-").replace("\u00a0", " ")
+    s = re.sub(r"\\(?:left|right|displaystyle|textstyle)\b", "", s)
+    s = re.sub(r"\\[dt]frac\b", r"\\frac", s)
+    s = re.sub(r"\\(?:,|;|!|:|quad|qquad)\b", "", s)
+    s = re.sub(r"\\[,;!]", "", s)
+    s = re.sub(r"\s+", "", s)
+    # single-token sub/superscript braces: x_{i} == x_i, x^{2} == x^2 (multi-token braces kept)
+    prev = None
+    while prev != s:
+        prev = s
+        s = re.sub(r"([_^])\{([A-Za-z0-9])\}", r"\1\2", s)
+    s = s.replace("\u00b7", "*").replace("\u00d7", "*")
+    s = re.sub(r"\\(?:cdot|times)\b", "*", s)
+    return s
 
 
 def load_segments(path):

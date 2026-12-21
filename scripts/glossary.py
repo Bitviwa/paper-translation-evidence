@@ -292,7 +292,20 @@ def check_translations(segments, translations_map, glossary):
                 st["locators"].append(seg["locator"])
             approved = entry["translation"]
             variants = entry.get("allowed_variants") or []
-            forbidden_hits = [v for v in (entry.get("forbidden_variants") or []) if v and v in tr]
+            # mask approved translation and allowed variants so a forbidden variant that is a
+            # substring of the locked translation (e.g. 并行化 inside 可并行化) is not flagged
+            masked = tr
+            for keep in sorted([approved] + [v for v in variants if v], key=len, reverse=True):
+                if keep:
+                    masked = masked.replace(keep, " ")
+            cs = bool(entry.get("case_sensitive", False))
+            forbidden_hits = []
+            for v in (entry.get("forbidden_variants") or []):
+                if not v:
+                    continue
+                is_forb = (v in masked) if cs else (v.lower() in masked.lower())
+                if is_forb:
+                    forbidden_hits.append(v)
             if not tr.strip():
                 kind = "no_translation"
             elif forbidden_hits:

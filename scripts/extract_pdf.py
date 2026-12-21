@@ -114,11 +114,12 @@ def looks_like_heading_text(text: str) -> bool:
     core = re.sub(r"^(?:\d+(?:\.\d+)*\.?|[IVXLC]+\.)\s*", "", text).strip()
     if SECTION_WORD_RE.match(core) or SECTION_WORD_RE.match(text):
         return True
-    if HEAD_LINE_RE.match(text):
+    if HEAD_LINE_RE.match(text) and re.search(r"[A-Za-z]{2,}", text):
         return True
     if (
         text.isupper() and 2 <= len(text.split()) <= 12 and len(text) <= 90
         and not text.endswith(".") and bool(re.fullmatch(r"[A-Z][A-Z &\-]+", text))
+        and all(len(w) >= 2 for w in text.split()) and not re.search(r"[A-Z]-[A-Z]", text)
     ):
         return True
     return False
@@ -189,6 +190,16 @@ def build_blocks_from_fragments(fragments, page_width: float, page_height: float
         if f["col"] in ("L", "R"):
             col_left[f["col"]] = min(col_left.get(f["col"], 1e9), f["x0"])
     for f in ordered:
+        if f.get("is_table"):
+            if cur is not None:
+                blocks.append(cur)
+                cur = None
+            blocks.append({
+                "is_table": True, "table_rows": f.get("table_rows"), "lines": f["text"].split("\n"),
+                "text": f["text"], "x0": f["x0"], "top": f["top"], "x1": f["x1"],
+                "bottom": f["bottom"], "height": f["height"], "col": f.get("col", "F"),
+            })
+            continue
         start_new = False
         frag_heading = len(f["text"].strip()) <= 90 and bool(
             HEAD_LINE_RE.match(f["text"].strip()) or looks_like_heading_text(f["text"])
@@ -240,6 +251,14 @@ def build_blocks_from_fragments(fragments, page_width: float, page_height: float
         blocks.append(cur)
     out = []
     for b in blocks:
+        if b.get("is_table"):
+            text = "\n".join(normalize_ws(ln) for ln in b["text"].split("\n") if ln.strip())
+            if text:
+                out.append({
+                    "bbox": [round(b["x0"], 1), round(b["top"], 1), round(b["x1"], 1), round(b["bottom"], 1)],
+                    "text": text, "kind": "table", "table_rows": b.get("table_rows"),
+                })
+            continue
         text = normalize_ws(" ".join(b["lines"]).replace("  ", " ")) if len(b["lines"]) == 1 else normalize_ws(join_lines(b["lines"]))
         if text:
             out.append({
@@ -266,6 +285,37 @@ def extract_with_pdfplumber(path: Path):
                 use_text_flow=False, keep_blank_chars=False,
             ) or []
             words = [w for w in words if w.get("upright", True)]
+            # Detect ruled/grid tables and keep their cell matrix instead of scrambled words
+            table_objs = []
+            try:
+                for t in page.find_tables():
+                    try:
+                        rows = t.extract() or []
+                    except Exception:
+                        rows = []
+                    clean_rows = []
+                    for row in rows:
+                        cells = []
+                        for c in (row or []):
+                            cell = re.sub(r"\s+", " ", str(c)).strip() if c is not None else ""
+                            cells.append(cell)
+                        if any(cells):
+                            clean_rows.append(cells)
+                    ncol = max((len(r) for r in clean_rows), default=0)
+                    filled = sum(1 for r in clean_rows for c in r if c)
+                    density = filled / max(1, len(clean_rows) * ncol)
+                    dense_rows = sum(1 for r in clean_rows if sum(1 for c in r if c) >= 2)
+                    # diagrams (Figure boxes) also look like grids but are sparse single-letter cells
+                    if len(clean_rows) >= 2 and ncol >= 2 and density >= 0.45 and dense_rows >= 2:
+                        table_objs.append({"bbox": tuple(float(v) for v in t.bbox), "rows": clean_rows})
+            except Exception:
+                table_objs = []
+            if table_objs:
+                def _in_table(w, boxes):
+                    cx = (float(w["x0"]) + float(w["x1"])) / 2.0
+                    cy = (float(w["top"]) + float(w["bottom"])) / 2.0
+                    return any(b[0] - 2 <= cx <= b[2] + 2 and b[1] - 2 <= cy <= b[3] + 2 for b in (x["bbox"] for x in boxes))
+                words = [w for w in words if not _in_table(w, table_objs)]
             fragments = []
             if words:
                 try:
@@ -292,6 +342,15 @@ def extract_with_pdfplumber(path: Path):
                         else:
                             seg.append(w)
                     fragments.append(_frag_from_words(seg, row["top"]))
+            for t in table_objs:
+                bbox = t["bbox"]
+                rows = t["rows"]
+                table_text = "\n".join(" | ".join(r) for r in rows)
+                fragments.append({
+                    "top": bbox[1], "bottom": bbox[3], "x0": bbox[0], "x1": bbox[2],
+                    "height": max(8.0, min(12.0, (bbox[3] - bbox[1]) / max(1, len(rows)))),
+                    "text": table_text, "is_table": True, "table_rows": rows,
+                })
             blocks = build_blocks_from_fragments(fragments, W, H)
             text = "\n\n".join(b["text"] for b in blocks) if blocks else clean_text_block(page.extract_text() or "")
             pages.append({
@@ -456,6 +515,117 @@ def extract_plain(path: Path):
     return "text", pages
 
 
+def extract_docx(path: Path):
+    """Extract paragraphs (and simple tables) from a .docx using only the standard library."""
+    import zipfile
+    import xml.etree.ElementTree as ET
+
+    ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+    with zipfile.ZipFile(str(path)) as z:
+        if "word/document.xml" not in z.namelist():
+            raise RuntimeError("docx has no word/document.xml")
+        root = ET.fromstring(z.read("word/document.xml"))
+    blocks = []
+
+    def para_text(el):
+        parts = []
+        for t in el.iter("{%s}t" % ns["w"]):
+            parts.append(t.text or "")
+        return normalize_ws("".join(parts))
+
+    body = root.find("w:body", ns)
+    if body is None:
+        body = root
+    for child in list(body):
+        tag = child.tag.split("}")[-1]
+        if tag == "p":
+            txt = para_text(child)
+            if txt:
+                blocks.append({"text": txt})
+        elif tag == "tbl":
+            rows = []
+            for tr in child.findall("w:tr", ns):
+                cells = []
+                for tc in tr.findall("w:tc", ns):
+                    cell_parts = [para_text(p) for p in tc.findall("w:p", ns)]
+                    cells.append(" ".join(x for x in cell_parts if x).strip())
+                if any(cells):
+                    rows.append(cells)
+            if rows:
+                blocks.append({"text": "\n".join(" | ".join(r) for r in rows), "kind": "table", "table_rows": rows})
+    if not blocks:
+        for p in root.iter("{%s}p" % ns["w"]):
+            txt = para_text(p)
+            if txt:
+                blocks.append({"text": txt})
+    text = "\n\n".join(b["text"] for b in blocks)
+    return "docx", [_new_page(1, text, blocks)]
+
+
+class _HTMLBlockParser:
+    def __init__(self):
+        from html.parser import HTMLParser
+        self._parser_cls = HTMLParser
+
+    def parse(self, raw: str):
+        from html.parser import HTMLParser
+
+        blocks = []
+        cur = []
+        skip = {"script", "style", "nav", "footer", "noscript"}
+
+        class P(HTMLParser):
+            def __init__(self):
+                super().__init__(convert_charrefs=True)
+                self.skip_depth = 0
+
+            def handle_starttag(self, tag, attrs):
+                if tag in skip:
+                    self.skip_depth += 1
+                if tag in ("p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "title", "figcaption", "blockquote", "tr", "dt", "dd") and cur:
+                    self._flush()
+
+            def handle_endtag(self, tag):
+                if tag in skip and self.skip_depth > 0:
+                    self.skip_depth -= 1
+                if tag in ("p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "title", "figcaption", "blockquote", "tr", "dt", "dd") and cur:
+                    self._flush()
+
+            def handle_data(self, data):
+                if self.skip_depth == 0:
+                    s = data.strip()
+                    if s:
+                        cur.append(s)
+
+            def _flush(self):
+                txt = normalize_ws(" ".join(cur))
+                if txt:
+                    blocks.append({"text": txt})
+                cur.clear()
+
+        parser = P()
+        parser.feed(raw)
+        if cur:
+            txt = normalize_ws(" ".join(cur))
+            if txt:
+                blocks.append({"text": txt})
+        # merge consecutive fragments that are just prose sentences split by inline tags
+        merged = []
+        for b in blocks:
+            t = b["text"]
+            if merged and len(t) < 80 and len(merged[-1]["text"]) < 80 and not merged[-1]["text"].endswith((".", ":", "?", "!")):
+                merged[-1]["text"] = normalize_ws(merged[-1]["text"] + " " + t)
+            else:
+                merged.append({"text": t})
+        text = "\n\n".join(b["text"] for b in merged)
+        return "html", [_new_page(1, text, merged)]
+
+
+def extract_html(path: Path):
+    raw = Path(path).read_text(encoding="utf-8-sig", errors="replace")
+    return _HTMLBlockParser().parse(raw)
+
+
 def normalize_input(path: Path):
     suffix = path.suffix.lower()
     if suffix == ".pdf":
@@ -475,7 +645,13 @@ def normalize_input(path: Path):
                         "blocks": pg.get("blocks", []), "char_count": len(text.strip()),
                     })
             return "raw_pages.json", pages, []
-        raise RuntimeError("JSON input has no 'pages' list; pass a PDF/TXT/MD file instead")
+        raise RuntimeError("JSON input has no 'pages' list; pass a PDF/TXT/MD/DOCX/HTML file instead")
+    if suffix == ".docx":
+        backend, pages = extract_docx(path)
+        return backend, pages, []
+    if suffix in (".html", ".htm", ".xhtml"):
+        backend, pages = extract_html(path)
+        return backend, pages, []
     backend, pages = extract_plain(path)
     return backend, pages, []
 
@@ -504,11 +680,16 @@ def main(argv=None):
         return 2
 
     total_chars = sum(len(p.get("text", "").strip()) for p in pages)
-    low_text = [p["page"] for p in pages if len(p.get("text", "").strip()) < 120]
+    pdf_backend = backend in ("pdfplumber", "pymupdf", "pypdf", "pdftotext")
+    if not pdf_backend:
+        low_text = []
+    else:
+        low_text = [p["page"] for p in pages if len(p.get("text", "").strip()) < 120]
     warnings = []
-    if not pages or total_chars < 200:
+    min_chars_float = 200 if pdf_backend else 20
+    if not pages or total_chars < min_chars_float:
         warnings.append("no_text_layer: extracted text is almost empty; the PDF is likely scanned or vector-outlined. Run OCR (ocr-tool / tesseract / render+vision) and save page texts into raw_pages.json, then rerun segment.py.")
-    elif len(low_text) >= max(1, int(0.5 * len(pages))):
+    elif low_text and len(low_text) >= max(1, int(0.5 * len(pages))):
         warnings.append(f"many_low_text_pages: {len(low_text)}/{len(pages)} pages have <120 characters; check OCR/figures before trusting coverage.")
     if any(not p.get("blocks") for p in pages) and backend in ("pypdf", "pdftotext", "text"):
         warnings.append("no_layout_blocks: paragraph boundaries rely on whitespace/line heuristics; review segmentation report.")
@@ -528,7 +709,8 @@ def main(argv=None):
     print(f"extractor={backend} pages={len(pages)} chars={total_chars} low_text_pages={low_text or '-'}")
     for w in warnings:
         print("WARNING:", w)
-    return 0 if total_chars >= 200 else 2
+    ok = total_chars >= (200 if pdf_backend else 20)
+    return 0 if ok else 2
 
 
 if __name__ == "__main__":

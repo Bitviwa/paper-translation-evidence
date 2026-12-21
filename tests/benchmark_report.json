@@ -1,0 +1,360 @@
+{
+  "clean_corpus": {
+    "gate_pass": true,
+    "issues": 0,
+    "zero_false_positive": true,
+    "metrics": {
+      "sentence_alignment": {
+        "multi_sentence_segments": 8,
+        "with_sentence_array": 8,
+        "aligned_segments": 8,
+        "mismatch_segments": 0,
+        "omitted_sentences": 0,
+        "notes_missing": 0,
+        "notes_present": 11,
+        "alignment_rate": 1.0,
+        "array_rate": 1.0
+      },
+      "notes_coverage": {
+        "present": 11,
+        "missing": 0,
+        "rate": 1.0
+      },
+      "terminology": 1.0,
+      "numbers": 1.0,
+      "citations": 1.0,
+      "formulas": 1.0
+    }
+  },
+  "mutations_total": 14,
+  "mutations_detected": 14,
+  "detection_recall": 1.0,
+  "equivalent_variant_false_positive": 0,
+  "results": [
+    {
+      "mutation": "term_forbidden",
+      "family": "terms",
+      "segment": "S003",
+      "expected_codes": [
+        "term_forbidden",
+        "term_mixed_variant"
+      ],
+      "found_codes": [
+        "term_forbidden"
+      ],
+      "severities": {
+        "term_forbidden": "high"
+      },
+      "gate_pass": false,
+      "detected": true,
+      "blocking": true
+    },
+    {
+      "mutation": "term_missing",
+      "family": "terms",
+      "segment": "S006",
+      "expected_codes": [
+        "term_missing",
+        "term_mixed_variant"
+      ],
+      "found_codes": [
+        "term_missing"
+      ],
+      "severities": {
+        "term_missing": "high"
+      },
+      "gate_pass": false,
+      "detected": true,
+      "blocking": true
+    },
+    {
+      "mutation": "number_missing",
+      "family": "numbers",
+      "segment": "S004",
+      "expected_codes": [
+        "number_missing"
+      ],
+      "found_codes": [
+        "number_missing"
+      ],
+      "severities": {
+        "number_missing": "high"
+      },
+      "gate_pass": false,
+      "detected": true,
+      "blocking": true
+    },
+    {
+      "mutation": "number_altered",
+      "family": "numbers",
+      "segment": "S004",
+      "expected_codes": [
+        "number_missing",
+        "number_extra"
+      ],
+      "found_codes": [
+        "number_extra",
+        "number_missing"
+      ],
+      "severities": {
+        "number_missing": "high",
+        "number_extra": "low"
+      },
+      "gate_pass": false,
+      "detected": true,
+      "blocking": true
+    },
+    {
+      "mutation": "citation_missing",
+      "family": "citations",
+      "segment": "S008",
+      "expected_codes": [
+        "citation_missing"
+      ],
+      "found_codes": [
+        "citation_missing",
+        "number_missing"
+      ],
+      "severities": {
+        "number_missing": "high",
+        "citation_missing": "high"
+      },
+      "gate_pass": false,
+      "detected": true,
+      "blocking": true
+    },
+    {
+      "mutation": "formula_missing",
+      "family": "formulas",
+      "segment": "T901",
+      "expected_codes": [
+        "formula_missing_or_altered"
+      ],
+      "found_codes": [
+        "formula_missing_or_altered"
+      ],
+      "severities": {
+        "formula_missing_or_altered": "critical"
+      },
+      "gate_pass": false,
+      "detected": true,
+      "blocking": true
+    },
+    {
+      "mutation": "formula_cosmetic(expect_no_issue)",
+      "family": "formulas",
+      "segment": "T901",
+      "expected_codes": [
+        "__clean__"
+      ],
+      "found_codes": [],
+      "severities": {},
+      "gate_pass": true,
+      "detected": true,
+      "blocking": false
+    },
+    {
+      "mutation": "crossref_altered",
+      "family": "crossrefs",
+      "segment": "T901",
+      "expected_codes": [
+        "crossref_missing"
+      ],
+      "found_codes": [
+        "crossref_missing"
+      ],
+      "severities": {
+        "crossref_missing": "medium"
+      },
+      "gate_pass": true,
+      "detected": true,
+      "blocking": false
+    },
+    {
+      "mutation": "sentence_missing",
+      "family": "sentence",
+      "segment": "T902",
+      "expected_codes": [
+        "sentence_missing"
+      ],
+      "found_codes": [
+        "negation_unmarked",
+        "sentence_missing"
+      ],
+      "severities": {
+        "sentence_missing": "critical",
+        "negation_unmarked": "medium"
+      },
+      "gate_pass": false,
+      "detected": true,
+      "blocking": true
+    },
+    {
+      "mutation": "sentence_alignment_mismatch",
+      "family": "sentence",
+      "segment": "S007",
+      "expected_codes": [
+        "sentence_alignment_mismatch"
+      ],
+      "found_codes": [
+        "sentence_alignment_mismatch"
+      ],
+      "severities": {
+        "sentence_alignment_mismatch": "high"
+      },
+      "gate_pass": false,
+      "detected": true,
+      "blocking": true
+    },
+    {
+      "mutation": "sentence_untranslated",
+      "family": "sentence",
+      "segment": "T902",
+      "expected_codes": [
+        "sentence_untranslated"
+      ],
+      "found_codes": [
+        "sentence_untranslated"
+      ],
+      "severities": {
+        "sentence_untranslated": "high"
+      },
+      "gate_pass": false,
+      "detected": true,
+      "blocking": true
+    },
+    {
+      "mutation": "negation_unmarked",
+      "family": "cues",
+      "segment": "T901",
+      "expected_codes": [
+        "negation_unmarked"
+      ],
+      "found_codes": [
+        "negation_unmarked"
+      ],
+      "severities": {
+        "negation_unmarked": "medium"
+      },
+      "gate_pass": true,
+      "detected": true,
+      "blocking": false
+    },
+    {
+      "mutation": "hedging_unmarked",
+      "family": "cues",
+      "segment": "S008",
+      "expected_codes": [
+        "hedging_unmarked"
+      ],
+      "found_codes": [
+        "hedging_unmarked"
+      ],
+      "severities": {
+        "hedging_unmarked": "medium"
+      },
+      "gate_pass": true,
+      "detected": true,
+      "blocking": false
+    },
+    {
+      "mutation": "notes_missing",
+      "family": "notes",
+      "segment": "S009",
+      "expected_codes": [
+        "notes_missing"
+      ],
+      "found_codes": [
+        "notes_missing"
+      ],
+      "severities": {
+        "notes_missing": "low"
+      },
+      "gate_pass": true,
+      "detected": true,
+      "blocking": false
+    },
+    {
+      "mutation": "segment_untranslated",
+      "family": "untranslated",
+      "segment": "S005",
+      "expected_codes": [
+        "likely_untranslated"
+      ],
+      "found_codes": [
+        "likely_untranslated"
+      ],
+      "severities": {
+        "likely_untranslated": "high"
+      },
+      "gate_pass": false,
+      "detected": true,
+      "blocking": true
+    }
+  ],
+  "ablation": [
+    {
+      "family": "citations",
+      "mutations": 1,
+      "recall_full": 1.0,
+      "recall_without_family": 0.0,
+      "delta": 1.0
+    },
+    {
+      "family": "crossrefs",
+      "mutations": 1,
+      "recall_full": 1.0,
+      "recall_without_family": 0.0,
+      "delta": 1.0
+    },
+    {
+      "family": "cues",
+      "mutations": 2,
+      "recall_full": 1.0,
+      "recall_without_family": 0.0,
+      "delta": 1.0
+    },
+    {
+      "family": "formulas",
+      "mutations": 1,
+      "recall_full": 1.0,
+      "recall_without_family": 0.0,
+      "delta": 1.0
+    },
+    {
+      "family": "notes",
+      "mutations": 1,
+      "recall_full": 1.0,
+      "recall_without_family": 0.0,
+      "delta": 1.0
+    },
+    {
+      "family": "numbers",
+      "mutations": 2,
+      "recall_full": 1.0,
+      "recall_without_family": 0.0,
+      "delta": 1.0
+    },
+    {
+      "family": "sentence",
+      "mutations": 3,
+      "recall_full": 1.0,
+      "recall_without_family": 0.0,
+      "delta": 1.0
+    },
+    {
+      "family": "terms",
+      "mutations": 2,
+      "recall_full": 1.0,
+      "recall_without_family": 0.0,
+      "delta": 1.0
+    },
+    {
+      "family": "untranslated",
+      "mutations": 1,
+      "recall_full": 1.0,
+      "recall_without_family": 0.0,
+      "delta": 1.0
+    }
+  ]
+}

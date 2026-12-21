@@ -2,7 +2,7 @@
   "schema": "paper-translation-evidence.result/v1",
   "skill": {
     "name": "paper-translation-evidence",
-    "version": "1.0.0"
+    "version": "1.1.0"
   },
   "case_id": "demo-bert-excerpt",
   "status": "success",
@@ -19,8 +19,8 @@
     "glossary_with_usage_stats": "glossary_final.csv",
     "qa_summary": "qa_summary.md",
     "qa_report": "qa_report.json",
-    "uncertainties_jsonl": "uncertainties.jsonl",
-    "source_segments_jsonl": "source_segments.jsonl"
+    "uncertainties_json": "uncertainties.json",
+    "source_segments_json": "source_segments.json"
   },
   "counts": {
     "segments_total": 9,
@@ -378,6 +378,22 @@
       "high": [],
       "median_cjk_per_en_word": 1.602
     },
+    "sentence_alignment": {
+      "multi_sentence_segments": 6,
+      "with_sentence_array": 6,
+      "aligned_segments": 6,
+      "mismatch_segments": 0,
+      "omitted_sentences": 0,
+      "notes_missing": 0,
+      "notes_present": 9,
+      "alignment_rate": 1.0,
+      "array_rate": 1.0
+    },
+    "notes_coverage": {
+      "present": 9,
+      "missing": 0,
+      "rate": 1.0
+    },
     "uncertainty": {
       "translator_declared": 0,
       "inline_markers": 0
@@ -652,64 +668,238 @@
       "type": "translation_basis",
       "segment_id": "S001",
       "locator": "p.1 · title",
+      "page_start": 1,
+      "source_sha1": "255ef495020f9b51",
       "note": "标题按学术惯例译为名词短语；BERT、Transformer 保留原文，Pre-training→预训练，bidirectional→双向。",
-      "source_excerpt": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding"
+      "source_excerpt": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+      "translation_excerpt": "BERT：用于语言理解的深度双向 Transformer 预训练"
     },
     {
       "type": "translation_basis",
       "segment_id": "S002",
       "locator": "p.1 · heading · §Abstract",
+      "page_start": 1,
+      "source_sha1": "d79da395b5d7a09c",
       "note": "结构标题 Abstract 译为摘要。",
-      "source_excerpt": "Abstract"
+      "source_excerpt": "Abstract",
+      "translation_excerpt": "摘要"
     },
     {
       "type": "translation_basis",
       "segment_id": "S003",
       "locator": "p.1 · §Abstract · ¶1",
+      "page_start": 1,
+      "source_sha1": "b054bc6e03491533",
       "note": "依据锁定表：representation→表示，bidirectional→双向，fine-tuned→微调的（允许变体）。保留 Unlike 的对比关系（与……不同）与 without 的否定（无需）；两条文献引用原样保留。",
-      "source_excerpt": "We introduce a new language representation model called BERT, which stands for Bidirectional Encoder Representations from Transformers. Unl…"
+      "source_excerpt": "We introduce a new language representation model called BERT, which stands for Bidirectional Encoder Representations fr…",
+      "translation_excerpt": "我们提出了一种新的语言表示模型 BERT，其名称代表来自 Transformer 的双向编码器表示（Bidirectional Encoder Representations from Transformers）。与近期的语言表示模型（P…",
+      "sentence_alignment": {
+        "source_sentences": 3,
+        "translated_sentences": 3,
+        "aligned": true
+      },
+      "sentence_pairs": [
+        {
+          "n": 1,
+          "source": "We introduce a new language representation model called BERT, which stands for Bidirectional Encoder Represen…",
+          "translation": "我们提出了一种新的语言表示模型 BERT，其名称代表来自 Transformer 的双向编码器表示（Bidirectional Encoder Representations from Transformers）。"
+        },
+        {
+          "n": 2,
+          "source": "Unlike recent language representation models (Peters et al., 2018a; Radford et al., 2018), BERT is designed t…",
+          "translation": "与近期的语言表示模型（Peters et al., 2018a; Radford et al., 2018）不同，BERT 旨在通过以所有层中的左侧和右侧上下文为联合条件，从无标注文本中预训练深度双向表示。"
+        },
+        {
+          "n": 3,
+          "source": "As a result, the pre-trained BERT model can be fine-tuned with just one additional output layer to create sta…",
+          "translation": "因此，预训练的 BERT 模型只需增加一个额外的输出层即可进行微调，从而为问答和语言推断等广泛任务创建最先进的模型，而无需对特定任务的架构进行实质性修改。"
+        }
+      ]
     },
     {
       "type": "translation_basis",
       "segment_id": "S004",
       "locator": "p.1 · §Abstract · ¶2",
+      "page_start": 1,
+      "source_sha1": "963c988e55294729",
       "note": "全部数值、百分比及版本号 v1.1/v2.0 原样保留；GLUE 为基准名保留原文。",
-      "source_excerpt": "BERT is conceptually simple and empirically powerful. It obtains new state-of-the-art results on eleven natural language processing tasks,…"
+      "source_excerpt": "BERT is conceptually simple and empirically powerful. It obtains new state-of-the-art results on eleven natural languag…",
+      "translation_excerpt": "BERT 在概念上简单，在经验上强大。它在十一项自然语言处理任务上取得了新的最先进结果，包括将 GLUE 分数提升至 80.5%（绝对提升 7.7%），将 MultiNLI 准确率提升至 86.7%（绝对提升 4.6%），将 SQuAD…",
+      "sentence_alignment": {
+        "source_sentences": 2,
+        "translated_sentences": 2,
+        "aligned": true
+      },
+      "sentence_pairs": [
+        {
+          "n": 1,
+          "source": "BERT is conceptually simple and empirically powerful.",
+          "translation": "BERT 在概念上简单，在经验上强大。"
+        },
+        {
+          "n": 2,
+          "source": "It obtains new state-of-the-art results on eleven natural language processing tasks, including pushing the GL…",
+          "translation": "它在十一项自然语言处理任务上取得了新的最先进结果，包括将 GLUE 分数提升至 80.5%（绝对提升 7.7%），将 MultiNLI 准确率提升至 86.7%（绝对提升 4.6%），将 SQuAD v1.1 问答测试…"
+        }
+      ]
     },
     {
       "type": "translation_basis",
       "segment_id": "S005",
       "locator": "p.1 · heading · §Introduction",
+      "page_start": 1,
+      "source_sha1": "327bb53386a1405d",
       "note": "保留章节编号 1。",
-      "source_excerpt": "1 Introduction"
+      "source_excerpt": "1 Introduction",
+      "translation_excerpt": "1 引言"
     },
     {
       "type": "translation_basis",
       "segment_id": "S006",
       "locator": "p.1 · §Introduction · ¶1",
+      "page_start": 1,
+      "source_sha1": "7f9b9642075d2f5a",
       "note": "token→词元（复数匹配），language model→语言模型；全部作者-年份引用原样保留，未改动年份与作者顺序。",
-      "source_excerpt": "Language model pre-training has been shown to be effective for improving many natural language processing tasks (Dai and Le, 2015; Peters e…"
+      "source_excerpt": "Language model pre-training has been shown to be effective for improving many natural language processing tasks (Dai an…",
+      "translation_excerpt": "语言模型预训练已被证明能有效改善许多自然语言处理任务（Dai and Le, 2015; Peters et al., 2018a; Radford et al., 2018; Howard and Ruder, 2018）。这些任务包括…",
+      "sentence_alignment": {
+        "source_sentences": 2,
+        "translated_sentences": 2,
+        "aligned": true
+      },
+      "sentence_pairs": [
+        {
+          "n": 1,
+          "source": "Language model pre-training has been shown to be effective for improving many natural language processing tas…",
+          "translation": "语言模型预训练已被证明能有效改善许多自然语言处理任务（Dai and Le, 2015; Peters et al., 2018a; Radford et al., 2018; Howard and Ruder, 20…"
+        },
+        {
+          "n": 2,
+          "source": "These include sentence-level tasks such as natural language inference (Bowman et al., 2015; Williams et al.,…",
+          "translation": "这些任务包括句子级任务，如自然语言推断（Bowman et al., 2015; Williams et al., 2018）和释义（Dolan and Brockett, 2005），其旨在通过整体分析句子来预测句子…"
+        }
+      ]
     },
     {
       "type": "translation_basis",
       "segment_id": "S007",
       "locator": "p.1 · §Introduction · ¶2",
+      "page_start": 1,
+      "source_sha1": "99a55e0aeb8e2b19",
       "note": "feature-based→基于特征的，downstream→下游，fine-tuning→微调，representation→表示；仅→保留 only 限定；嵌套引用保留原年份。",
-      "source_excerpt": "There are two existing strategies for applying pre-trained language representations to downstream tasks: feature-based and fine-tuning. The…"
+      "source_excerpt": "There are two existing strategies for applying pre-trained language representations to downstream tasks: feature-based…",
+      "translation_excerpt": "将预训练语言表示应用于下游任务有两种现有策略：基于特征的策略和微调。基于特征的方法（如 ELMo（Peters et al., 2018a））使用任务特定架构，将预训练表示作为附加特征。微调方法（如生成式预训练 Transformer（O…",
+      "sentence_alignment": {
+        "source_sentences": 4,
+        "translated_sentences": 4,
+        "aligned": true
+      },
+      "sentence_pairs": [
+        {
+          "n": 1,
+          "source": "There are two existing strategies for applying pre-trained language representations to downstream tasks: feat…",
+          "translation": "将预训练语言表示应用于下游任务有两种现有策略：基于特征的策略和微调。"
+        },
+        {
+          "n": 2,
+          "source": "The feature-based approach, such as ELMo (Peters et al., 2018a), uses task-specific architectures that includ…",
+          "translation": "基于特征的方法（如 ELMo（Peters et al., 2018a））使用任务特定架构，将预训练表示作为附加特征。"
+        },
+        {
+          "n": 3,
+          "source": "The fine-tuning approach, such as the Generative Pre-trained Transformer (OpenAI GPT) (Radford et al., 2018),…",
+          "translation": "微调方法（如生成式预训练 Transformer（OpenAI GPT）（Radford et al., 2018））引入极少的任务特定参数，并仅通过微调所有预训练参数即可在下游任务上训练。"
+        },
+        {
+          "n": 4,
+          "source": "The two approaches share the same objective function during pre-training, where they use unidirectional langu…",
+          "translation": "两种方法在预训练期间共享相同的目标函数，其中它们使用单向语言模型来学习通用语言表示。"
+        }
+      ]
     },
     {
       "type": "translation_basis",
       "segment_id": "S008",
       "locator": "p.1 · §Introduction · ¶3",
+      "page_start": 1,
+      "source_sha1": "6ce2495b207bd74c",
       "note": "保留 only 限定（只能）与 could 的推测语气（可能）；token→词元，Transformer 保留原文；引用 (Vaswani et al., 2017) 原样保留。",
-      "source_excerpt": "We argue that current techniques restrict the power of the pre-trained representations, especially for the fine-tuning approaches. The majo…"
+      "source_excerpt": "We argue that current techniques restrict the power of the pre-trained representations, especially for the fine-tuning…",
+      "translation_excerpt": "我们认为，当前技术限制了预训练表示的能力，尤其是对微调方法而言。主要局限在于标准语言模型是单向的，这限制了预训练期间可使用的架构选择。例如，在 OpenAI GPT 中，作者使用从左到右的架构，其中每个词元只能关注 Transformer…",
+      "sentence_alignment": {
+        "source_sentences": 4,
+        "translated_sentences": 4,
+        "aligned": true
+      },
+      "sentence_pairs": [
+        {
+          "n": 1,
+          "source": "We argue that current techniques restrict the power of the pre-trained representations, especially for the fi…",
+          "translation": "我们认为，当前技术限制了预训练表示的能力，尤其是对微调方法而言。"
+        },
+        {
+          "n": 2,
+          "source": "The major limitation is that standard language models are unidirectional, and this limits the choice of archi…",
+          "translation": "主要局限在于标准语言模型是单向的，这限制了预训练期间可使用的架构选择。"
+        },
+        {
+          "n": 3,
+          "source": "For example, in OpenAI GPT, the authors use a left-to-right architecture, where every token can only attend t…",
+          "translation": "例如，在 OpenAI GPT 中，作者使用从左到右的架构，其中每个词元只能关注 Transformer 自注意力层中之前的词元（Vaswani et al., 2017）。"
+        },
+        {
+          "n": 4,
+          "source": "Such restrictions are sub-optimal for sentence-level tasks, and could be very harmful when applying fine-tuni…",
+          "translation": "此类限制对句子级任务而言是次优的，并且在对问答等词元级任务应用基于微调的方法时可能非常有害，因为在这类任务中，整合来自两个方向的上下文至关重要。"
+        }
+      ]
     },
     {
       "type": "translation_basis",
       "segment_id": "S009",
       "locator": "p.1 · §Introduction · ¶4",
+      "page_start": 1,
+      "source_sha1": "c10a262125842a59",
       "note": "masked language model→掩码语言模型，next sentence prediction→下一句预测，MLM 保留；保留 only（仅根据上下文）与 Unlike 对比；Cloze task 采用“完形填空任务”，Taylor 1953 引用保留。",
-      "source_excerpt": "In this paper, we improve the fine-tuning based approaches by proposing BERT: Bidirectional Encoder Representations from Transformers. BERT…"
+      "source_excerpt": "In this paper, we improve the fine-tuning based approaches by proposing BERT: Bidirectional Encoder Representations fro…",
+      "translation_excerpt": "在本文中，我们通过提出 BERT：来自 Transformer 的双向编码器表示（Bidirectional Encoder Representations from Transformers），改进了基于微调的方法。BERT 通过使用受…",
+      "sentence_alignment": {
+        "source_sentences": 6,
+        "translated_sentences": 6,
+        "aligned": true
+      },
+      "sentence_pairs": [
+        {
+          "n": 1,
+          "source": "In this paper, we improve the fine-tuning based approaches by proposing BERT: Bidirectional Encoder Represent…",
+          "translation": "在本文中，我们通过提出 BERT：来自 Transformer 的双向编码器表示（Bidirectional Encoder Representations from Transformers），改进了基于微调的方法。"
+        },
+        {
+          "n": 2,
+          "source": "BERT alleviates the previously mentioned unidirectionality constraint by using a \"masked language model\" (MLM…",
+          "translation": "BERT 通过使用受完形填空任务（Taylor, 1953）启发的“掩码语言模型”（MLM）预训练目标，缓解了前述的单向性约束。"
+        },
+        {
+          "n": 3,
+          "source": "The masked language model randomly masks some of the tokens from the input, and the objective is to predict t…",
+          "translation": "掩码语言模型随机掩码输入中的部分词元，其目标是仅根据上下文预测被掩码词的原始词表 id。"
+        },
+        {
+          "n": 4,
+          "source": "Unlike left-to-right language model pre-training, the MLM objective enables the representation to fuse the le…",
+          "translation": "与从左到右的语言模型预训练不同，MLM 目标使表示能够融合左侧和右侧上下文，从而允许我们预训练深度双向 Transformer。"
+        },
+        {
+          "n": 5,
+          "source": "In addition to the masked language model, we also use a \"next sentence prediction\" task that jointly pre-trai…",
+          "translation": "除掩码语言模型外，我们还使用“下一句预测”任务来联合预训练文本对表示。"
+        },
+        {
+          "n": 6,
+          "source": "The contributions of our paper are as follows:",
+          "translation": "本文的贡献如下："
+        }
+      ]
     }
   ],
   "uncertainty": [],
@@ -756,18 +946,18 @@
   "files": [
     {
       "path": "bilingual.html",
-      "bytes": 28542,
-      "sha256": "76457ad7cabbe13350e68ee30b1ead878a4ff399aa0c7da9e6088d899236dee2"
+      "bytes": 28788,
+      "sha256": "c4b7779ff65bd1e03167a765311f2b0f15c3e5f9af3e485f01ff4d319bd5c1c4"
     },
     {
       "path": "bilingual.md",
-      "bytes": 11015,
-      "sha256": "619479b8bf47a1ec6e09c103364c01e7afa5deaa6eade06732102736d92c62cc"
+      "bytes": 19199,
+      "sha256": "f37cb2d083d40652b6e5c86af851d6705946df05410060e2554b09d3004dfa55"
     },
     {
       "path": "bilingual.tsv",
-      "bytes": 9663,
-      "sha256": "b382d718c9a8ab93e40a02d4f80494e9560fedd44a5a4e7a55d0ae8e193ffb28"
+      "bytes": 13268,
+      "sha256": "4ee797e9d5f54b8e5b50fc26bfb60f258f39be2c35a560a5b42cf5eab38a934e"
     },
     {
       "path": "glossary_final.csv",
@@ -776,28 +966,26 @@
     },
     {
       "path": "qa_report.json",
-      "bytes": 9887,
-      "sha256": "4f3b422f471089e210c336974c1fd38f5124b63aaf58b9a54ec951def6e42eaf"
+      "bytes": 10273,
+      "sha256": "b2321179ede2da860f6e85b87eb9eb6f1d50ed6291549e4e5e12efff2ac63d1b"
     },
     {
       "path": "qa_summary.md",
-      "bytes": 2123,
-      "sha256": "933aecff2442064b0532dbc7a47c0614a5213534fa411a57e6d07cb406ea1d87"
+      "bytes": 2359,
+      "sha256": "0102703d30c17fd850c8c7fa5f9a400a7c4d2059d17d6746dbc08e6c7d74b287"
     },
     {
-      "path": "source_segments.jsonl",
-      "bytes": 6707,
-      "sha256": "939c8da06782da4c18d71e1e3d49305ee72d55b77ab91a12279ee5d1c758050b"
+      "path": "source_segments.json",
+      "bytes": 12348,
+      "sha256": "2271789fe95105a0e9ece80ad0427ca620ad909665728771cf53b91d1ea12150"
     },
     {
-      "path": "uncertainties.jsonl",
-      "bytes": 0,
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      "path": "uncertainties.json",
+      "bytes": 3,
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
     }
   ],
   "output_contract_required_fields": [
-    "case_id",
-    "status",
     "bilingual_translation",
     "glossary_terms",
     "evidence",

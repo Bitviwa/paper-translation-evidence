@@ -257,7 +257,7 @@ def main(argv=None):
         md.append(f"| 运行状态 | {args.status} |")
     md.append(f"| 生成工具 | {SKILL_SLUG} v{SKILL_VERSION} |")
     md.append("")
-    md.append("> 约定：每段以稳定段号 `[Sxxx]` 与定位（页码 · 章节 · 段序）标识；译文中的 `〔…〕` 为显式存疑标注，对应 `uncertainties.jsonl` 与 `result.json`。公式、参考文献、作者署名与出版信息按约定原样保留。\n")
+    md.append("> 约定：每段以稳定段号 `[Sxxx]` 与定位（页码 · 章节 · 段序）标识；译文中的 `〔…〕` 为显式存疑标注，对应 `uncertainties.json` 与 `result.json`。公式、参考文献、作者署名与出版信息按约定原样保留。\n")
     md.append("---\n")
 
     rows = []
@@ -303,6 +303,16 @@ def main(argv=None):
                 md.append(md_quote(tr))
                 md.append("")
                 out_text = tr
+                src_sents = seg.get("sentences") or []
+                tr_sents = (rec or {}).get("sentences") or []
+                if len(src_sents) >= 2 and len(tr_sents) == len(src_sents):
+                    md.append(f"**句级对齐（{len(src_sents)} 句）**")
+                    md.append("")
+                    md.append("| # | 原文句 | 译文句 |")
+                    md.append("|---|---|---|")
+                    for k, (a, b) in enumerate(zip(src_sents, tr_sents), 1):
+                        md.append(f"| {k} | {a.replace('|', '/')} | {b.replace('|', '/')} |")
+                    md.append("")
             if notes or uncs:
                 parts = []
                 if notes:
@@ -315,16 +325,23 @@ def main(argv=None):
                     parts.append("存疑：" + u_txt)
                 md.append(f"<sub>**{' ｜ '.join(parts)}**</sub>")
                 md.append("")
+        src_sents_r = seg.get("sentences") or []
+        tr_sents_r = (rec or {}).get("sentences") or []
+        if len(src_sents_r) >= 2:
+            sent_align = f"{len(tr_sents_r)}/{len(src_sents_r)}" if tr_sents_r else "0/" + str(len(src_sents_r))
+        else:
+            sent_align = "single"
         rows.append([sid, seg["type"], seg.get("section", ""), seg.get("page_start", ""), seg.get("page_end", ""),
                      seg.get("locator", ""), "yes" if seg.get("translatable", True) else "no", status,
-                     seg["source"], out_text, notes, "；".join(str(u) for u in uncs)])
+                     seg["source"], out_text, notes, "；".join(str(u) for u in uncs),
+                     sent_align, " || ".join(tr_sents_r) if tr_sents_r else ""])
     write_text(out_dir / "bilingual.md", "\n".join(md) + "\n")
 
     # ---------------- TSV ----------------
     with open(out_dir / "bilingual.tsv", "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f, delimiter="\t", quoting=csv.QUOTE_MINIMAL, lineterminator="\n")
         w.writerow(["id", "type", "section", "page_start", "page_end", "locator", "translatable", "status",
-                    "source", "translation", "notes", "uncertainty"])
+                    "source", "translation", "notes", "uncertainty", "sentence_alignment", "translated_sentences"])
         for r in rows:
             w.writerow([str(x).replace("\t", " ").replace("\n", " ") for x in r])
 
@@ -342,6 +359,10 @@ def main(argv=None):
     if qa:
         stats.append(("待修问题", str(qa["gate"]["blocker_count"])))
         stats.append(("复核提示", str(qa["gate"]["review_flag_count"])))
+        ms = qa.get("metrics", {})
+        sa = ms.get("sentence_alignment", {})
+        if sa.get("multi_sentence_segments"):
+            stats.append(("句级对齐", f"{sa.get('aligned_segments', 0)}/{sa.get('multi_sentence_segments')}"))
     stats.append(("存疑标注", str(len(uncertainty))))
     stats_html = "".join(f'<span class="stat">{html.escape(k)}<b>{html.escape(v)}</b></span>' for k, v in stats)
 
@@ -364,6 +385,10 @@ def main(argv=None):
         else:
             cls, status_tag, status_txt = "", "ok", "已译"
             out_text = tr
+            src_s = seg.get("sentences") or []
+            tr_s = (rec or {}).get("sentences") or []
+            if len(src_s) >= 2 and len(tr_s) == len(src_s):
+                out_text = "\n".join(f"[{k}] {x}" for k, x in enumerate(tr_s, 1))
             parts = []
             if notes:
                 parts.append("备注：" + notes)

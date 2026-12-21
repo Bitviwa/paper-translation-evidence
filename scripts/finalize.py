@@ -106,12 +106,19 @@ def main(argv=None):
     for src_name, dst_name in (
         ("qa/qa_summary.md", "qa_summary.md"),
         ("qa/qa_report.json", "qa_report.json"),
-        ("qa/uncertainties.jsonl", "uncertainties.jsonl"),
-        ("segments.jsonl", "source_segments.jsonl"),
     ):
         sp = work / src_name
         if sp.exists():
             shutil.copyfile(sp, out_dir / dst_name)
+    # JSON-array copies for the output dir (avoid .jsonl deliverables; work/ keeps jsonl for streaming tools)
+    for src_name, dst_name in (
+        ("qa/uncertainties.jsonl", "uncertainties.json"),
+        ("segments.jsonl", "source_segments.json"),
+    ):
+        sp = work / src_name
+        if sp.exists():
+            rows, _ = read_jsonl(sp, tolerant=True)
+            write_json(out_dir / dst_name, rows)
     render_args = ["--work", str(work), "--out-dir", str(out_dir), "--glossary", str(gl_path),
                    "--qa", str(qa_path), "--source-lang", src_lang, "--target-lang", tgt_lang]
     if case_path and case_path.exists():

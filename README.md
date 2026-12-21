@@ -1,9 +1,9 @@
 # paper-translation-evidence：可核验的科研文献翻译 Skill
 
 > 面向 Agent（同时可被人类直接使用）的文献翻译工作流：**术语锁定 × 段落对齐 × 机器可核验**。
-> 输入一篇论文（PDF/TXT/MD）或已有译文，输出段号可回指原文的双语对照稿、术语使用报告、核验修复队列与结构化 `result.json`。
+> 输入一篇论文（PDF/DOCX/HTML/TXT/MD/TeX，可含多份材料）或已有译文，输出段号可回指原文的双语对照稿、术语使用报告、核验修复队列与结构化 `result.json`。
 
-- 版本：v1.0.0（`SKILL.md` / `scripts/` / `references/` 同版本）
+- 版本：v1.1.0（`SKILL.md` / `scripts/` / `references/` 同版本；变更见 `CHANGELOG.md`）
 - 运行依赖：Python 3.9+ 标准库（无第三方必需依赖）；PDF 抽取自动尝试 `pdfplumber → PyMuPDF(fitz) → pypdf → pdftotext`，均不可用时转入 OCR 回退
 - 主入口：`SKILL.md`（Agent 加载）；评测约定安装路径 `/skills/weekly-skill`
 
@@ -22,6 +22,7 @@ python3 $SKILL/scripts/glossary.py lock --csv /app/work/glossary.csv --out /app/
 python3 $SKILL/scripts/plan_batches.py --work /app/work --target-lang zh --max-words 650 --max-batches 28
 
 # 4) 逐批翻译：按 /app/work/batches/batch_XXX.md 写入 /app/work/translations/part_XXX.jsonl
+#    多句段必须带 sentences 数组（长度=源句数、逐句对应）；notes 必填
 
 # 5) 一键合并→核验→渲染→result.json→合同检查
 python3 $SKILL/scripts/finalize.py --case /input/case.json --work /app/work --out /app/output
@@ -51,7 +52,8 @@ references/
   TRANSLATION_RULES.md       译者规则（术语/数字/引用/公式/否定限定/存疑/JSONL）
   OUTPUT_CONTRACT.md         result.json / evidence / uncertainty / 状态机 / output_contract 适配
   CASE_ADAPTATION.md         不同案例形态（全文/复杂 PDF/审校）与预算降级
-  SCORING_ALIGNMENT.md       评分维度对照 + 自测记录 + 诚实声明
+    SCORING_ALIGNMENT.md       评分维度对照 + 自测记录 + 诚实声明
+  BENCHMARKS.md              错误注入基准/消融/两案例同口径对照/规模实测
 assets/
   glossary_seed.csv          可选通用学术词表种子（复制后按领域删改，勿整表盲用）
   cue_lexicon.json           否定/推测/强化/因果/转折/限定线索词表
@@ -64,12 +66,15 @@ scripts/
   plan_batches.py            分批与自包含任务包
   merge_batches.py           JSONL 容错合并、修订覆盖、缺失报告
   import_translation.py      审校模式导入已有译文
-  verify.py                  机器核验（覆盖率/术语/数字/引用/交叉引用/公式/线索/漏译/长度比/重复）
+  verify.py                  机器核验（覆盖率/句级对齐/术语/数字/引用/交叉引用/公式/线索/未翻译/notes/长度比）
   render.py                  双语 md/tsv/html + 术语使用统计
   build_result.py            result.json 组装（状态/证据/不确定性/变更日志/文件清单）
   result_check.py            结果与 output_contract 校验
   finalize.py                合并→核验→渲染→result→检查→manifest       [一键]
-  pipeline_lib.py            公共工具
+  pipeline_lib.py            公共工具（含中英切句、公式等价归一化）
+tests/
+  benchmark.py               错误注入基准 + 消融（14 类错误 14/14 召回，0 误报）
+  benchmark_report.md/.json  实测报告
 templates/
   glossary_template.csv      术语表模板（含 # 示例行说明）
   translation_record_example.txt  单段译文 JSONL 示例
@@ -80,8 +85,9 @@ examples/                    最小调用示例（真实公开论文节选，全
 
 ## 输入要求
 
-- 论文材料：PDF（推荐有文字层）、`.txt/.md/.tex` 或 `{"pages":[{"page":1,"text":"…"}]}` 形式的 `raw_pages.json`。
+- 论文材料：PDF（推荐有文字层）、DOCX、HTML、`.txt/.md/.tex` 或 `{"pages":[{"page":1,"text":"…"}]}` 形式的 `raw_pages.json`；`case.json` 引用的次要材料（附录/补充表）会自动追加；子目录材料递归发现。
 - 任务信息：`/input/case.json`（任意结构，脚本会扫描文件路径与常见 output_contract 键）与 `/input/task.md`；也可直接对 Agent 说“翻译这篇论文/这段区间/核验这份译文”。
+- `case.json` 内嵌术语表（`glossary: [{source_term, translation}]` 或 `{term, target}`）会被 `prepare.py` 自动提取为 `work/glossary.csv` 种子。
 - 已有译文（可选，审校模式）：带 `[Sxxx]` 标记的 Markdown（本 Skill 生成的 `bilingual.md` 可无损回读）、JSONL/JSON（`id`+`translation`）、TSV/CSV（`id` 与 `translation` 列）或纯段落文本（顺序对齐，需人工核对）。
 
 ## 术语表格式
@@ -103,6 +109,7 @@ UTF-8 CSV（支持逗号/制表符/分号分隔；表头别名见 `scripts/gloss
 
 ## 约定
 
+- **句级对齐**：`segments.jsonl` 为每段保存 `sentences/sentence_count/source_lang`；任务包给出源句编号 `[1][2]…`；译文对多句段必须输出同长度 `sentences` 数组（`translation` 为按序拼接）。`verify.py` 对空句（critical）、数量不符（high）、整句留英文（high）阻断 Gate；`bilingual.md/tsv/html` 与 `result.json` 证据均带句级对齐。
 - **段号**：`S001…`（三位补零，>999 四位），按文档最终顺序分配；修订/回填不改段号。
 - **定位**：`p.3` 或 `p.3-4`（跨页/跨栏接续） · `§章节` · `¶段序`；图注 `caption n`、表 `table n`、公式 `equation n`、参考文献 `References · [n]`。
 - **保留原文（`translatable=false`）**：独立公式段（含编号）、参考文献条目、作者署名、出版/版式信息、图内矢量标签（`figure_label`）、任务范围外段（`out_of_scope`）。
@@ -123,11 +130,12 @@ UTF-8 CSV（支持逗号/制表符/分号分隔；表头别名见 `scripts/gloss
 - 无文字层/扫描件：`prepare.py` 输出 `needs_ocr=true`；用环境 OCR 工具把页文本写回 `raw_pages.json`（或另存文本后 `--source`）再继续；全部不可读则诚实交付 `unable`。
 - 复杂版式：双栏/跨页接续/图标签已自动处理；合并单元格表格、跨页表头、small caps、公式图仍可能丢失结构，会记录在 `limitations` 与 `uncertainty`。
 - 机器核验是规则层：术语/数字/引用/交叉引用/公式/缺译为确定性阻塞项；否定/限定/因果/语气/长度比为段级启发式复核提示，可能漏报或误报，不能替代人工终审（Gate PASS ≠ 出版级质量保证）。
-- 预算：默认 650 词/批，9000 词论文约 14 批；超限可用 `--max-words 800 --max-batches 20`；预算耗尽仍失败时保持 `partial` 并列出未解决段号。
+- 预算：`plan_batches.py --request-budget 64` 按“2 请求/批 + 10 开销”自动限制批数（默认最多约 26 批）；默认 650 词/批时 9000 词论文约 14 批；预算耗尽仍失败时保持 `partial` 并列出未解决段号。
+- 核验基准：`python3 tests/benchmark.py` 可复算 14 类错误注入召回（14/14）与 9 个检查族消融（关闭任一族召回降为 0）。
 
 ## 维护与贡献
 
-- 改规则先改 `scripts/` 并用 `examples/demo_commands.md` 回归；更新 `references/PROTOCOL.md` 的公式/阈值与版本号。
+- 改规则先改 `scripts/` 并用 `examples/demo_commands.md` 回归、再跑 `python3 tests/benchmark.py`；更新 `references/PROTOCOL.md` 的公式/阈值与版本号。
 - 新增领域术语：单独保存领域词表 CSV，不要改通用脚本；可将优质领域术语回填到 `assets/` 作为新种子。
 - 已知可扩展点：`pypdf` 后端无版面块时的段落启发式；非中文目标语言的线索词表（在 `assets/cue_lexicon.json` 增加对应 target 线索即可）；表格结构保持（按单元格抽取的后端扩展）。
 - 版本策略：语义化版本 `MAJOR.MINOR.PATCH`；`SKILL.md`、`result.json.skill.version` 与 `manifest.json.generated_by` 保持一致。

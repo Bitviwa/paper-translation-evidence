@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -47,41 +48,117 @@ CORE_KEYS = {
 STATUS_ENUM = {"success", "partial", "unable", "refused"}
 
 
+def _string_contract_fields(text: str):
+    """Parse field names out of a prose/markdown/string output contract."""
+    out = []
+    if not text:
+        return out
+    raw_lines = [ln.strip() for ln in str(text).replace("\\n", "\n").split("\n") if ln.strip()]
+    pieces = raw_lines if len(raw_lines) > 1 else [text]
+    for ln in pieces:
+        ln = ln.strip(" -\t*•·")
+        # prefer backticked identifier or leading key before a colon/colon-like separator
+        m = re.match(r"^`?([A-Za-z_][A-Za-z0-9_\-.]{1,40})`?\s*(?:[:：]|\s+[-—–]\s+|\s+\()", ln)
+        if m:
+            out.append(m.group(1))
+            continue
+        m = re.match(r"^`?([\u4e00-\u9fff][\u4e00-\u9fffA-Za-z0-9_]{1,20})`?\s*[:：]\s*(.+)$", ln)
+        if m and not re.search(r"包含|需要|要求|如下|以下|输出|格式|说明", m.group(1)):
+            out.append(m.group(1))
+            continue
+        for bt in re.findall(r"`([A-Za-z_][A-Za-z0-9_\-.]{1,40})`", ln):
+            out.append(bt)
+    if len(pieces) == 1:
+        # comma /顿号 separated single line without newlines
+        line = pieces[0]
+        for part in re.split(r"[,，、;；]\s*", line):
+            mm = re.match(r"^`?([A-Za-z_][A-Za-z0-9_\-.]{1,40})`?\s*$", part.strip())
+            if mm:
+                out.append(mm.group(1))
+    return out
+
+
+def _extract_candidates(obj):
+    candidates = []
+    if isinstance(obj, str):
+        candidates = _string_contract_fields(obj)
+    elif isinstance(obj, list):
+        for x in obj:
+            if isinstance(x, str):
+                candidates.extend(_string_contract_fields(x) if (" " in x or "：" in x or ":" in x) else [x.strip()])
+            elif isinstance(x, dict):
+                picked = False
+                for k in ("name", "field", "field_name", "fieldName", "key", "id", "字段", "字段名", "名称"):
+                    if isinstance(x.get(k), str) and x[k].strip():
+                        candidates.append(x[k].strip())
+                        picked = True
+                        break
+                if not picked:
+                    for k in ("required_fields", "required", "fields", "properties"):
+                        if k in x:
+                            candidates.extend(_extract_candidates(x[k]))
+    elif isinstance(obj, dict):
+        if isinstance(obj.get("required"), list):
+            candidates.extend(_extract_candidates(obj["required"]))
+        if isinstance(obj.get("properties"), dict):
+            candidates.extend(list(obj["properties"].keys()))
+        if isinstance(obj.get("fields"), (list, dict)):
+            f = obj["fields"]
+            candidates.extend(list(f.keys()) if isinstance(f, dict) else _extract_candidates(f))
+        if isinstance(obj.get("required_fields"), (list, dict)):
+            candidates.extend(_extract_candidates(obj["required_fields"]))
+        if not candidates:
+            skip = {"description", "notes", "note", "$schema", "type", "title", "instructions", "rules", "examples"}
+            for k, v in obj.items():
+                if k in skip or k.startswith("_"):
+                    continue
+                if isinstance(v, str) and (" " in v or "：" in v or "\n" in v) and k.lower() in ("text", "prompt", "instruction", "description", "spec"):
+                    candidates.extend(_string_contract_fields(v))
+                else:
+                    candidates.append(k)
+    return candidates
+
+
 def collect_required_fields(case: dict):
-    """Best-effort extraction of required output field names from common contract shapes."""
+    """Best-effort extraction of required output field names from common contract shapes.
+
+    Handles: output_contract.required / properties / fields / dict-of-desc / list of names /
+    list of {name|field|field_name|字段} / markdown or prose string / output_schema / nested.
+    """
     found = []
     if not isinstance(case, dict):
         return found
-    for key in ("output_contract", "outputContract", "required_outputs", "requiredOutputs",
-                "output_spec", "outputSpec", "required_fields", "requiredFields"):
-        obj = case.get(key)
-        if obj is None:
-            continue
-        candidates = []
-        if isinstance(obj, str):
-            candidates = [x.strip() for x in obj.replace("\n", ",").split(",") if x.strip()]
-        elif isinstance(obj, list):
-            for x in obj:
-                if isinstance(x, str):
-                    candidates.append(x)
-                elif isinstance(x, dict):
-                    for k in ("name", "field", "key", "id"):
-                        if isinstance(x.get(k), str):
-                            candidates.append(x[k])
-                            break
-        elif isinstance(obj, dict):
-            if isinstance(obj.get("required"), list):
-                candidates = [str(x) for x in obj["required"]]
-            elif isinstance(obj.get("properties"), dict):
-                candidates = list(obj["properties"].keys())
-            elif isinstance(obj.get("fields"), (list, dict)):
-                f = obj["fields"]
-                candidates = list(f.keys()) if isinstance(f, dict) else [str(x) for x in f]
-            else:
-                candidates = [k for k in obj.keys() if k not in ("description", "notes", "$schema", "type")]
-        for c in candidates:
-            c = c.strip()
-            if c and c not in found:
+
+    CONTRACT_KEYS = {
+        "output_contract", "outputContract", "output_schema", "outputSchema",
+        "required_outputs", "requiredOutputs", "output_spec", "outputSpec",
+        "required_fields", "requiredFields", "result_contract", "resultContract",
+        "contract", "expected_output", "expectedOutput", "output_format", "outputFormat",
+    }
+
+    contract_objs = []
+    def walk(node, depth=0):
+        if depth > 3:
+            return
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if k in CONTRACT_KEYS and v not in (None, [], {}):
+                    contract_objs.append(v)
+                elif isinstance(v, (dict, list)) and k not in ("materials", "resources", "datasets"):
+                    walk(v, depth + 1)
+        elif isinstance(node, list):
+            for x in node:
+                if isinstance(x, (dict, list)):
+                    walk(x, depth + 1)
+    walk(case)
+    for obj in contract_objs:
+        for c in _extract_candidates(obj):
+            c = str(c).strip().strip("`")
+            if not c or len(c) > 60 or " " in c:
+                continue
+            if c.lower() in ("case_id", "status"):
+                continue
+            if c not in found:
                 found.append(c)
     return found
 
@@ -263,18 +340,34 @@ def main(argv=None):
                 "sample_locators": t.get("sample_locators", [])[:3],
                 "glossary_version": gl_check.get("glossary_version", ""),
             })
+    basis_limit = 60
     for seg in segments:
         rec = rec_map.get(seg["id"])
-        if rec and rec.get("notes"):
-            evidence.append({
-                "type": "translation_basis",
-                "segment_id": seg["id"],
-                "locator": seg["locator"],
-                "note": shorten(rec["notes"], 200),
-                "source_excerpt": shorten(seg["source"], 140),
-            })
-            if len([e for e in evidence if e.get("type") == "translation_basis"]) >= 12:
-                break
+        if not rec or not str(rec.get("translation", "")).strip():
+            continue
+        src_s = seg.get("sentences") or []
+        tr_s = rec.get("sentences") or []
+        basis = {
+            "type": "translation_basis",
+            "segment_id": seg["id"],
+            "locator": seg["locator"],
+            "page_start": seg.get("page_start"),
+            "source_sha1": seg.get("source_sha1", ""),
+            "note": shorten(rec.get("notes", ""), 220) if rec.get("notes") else "",
+            "source_excerpt": shorten(seg["source"], 120),
+            "translation_excerpt": shorten(rec.get("translation", ""), 120),
+        }
+        if len(src_s) >= 2:
+            basis["sentence_alignment"] = {"source_sentences": len(src_s), "translated_sentences": len(tr_s),
+                                            "aligned": len(tr_s) == len(src_s) and all(str(x).strip() for x in tr_s)}
+            if basis["sentence_alignment"]["aligned"] and len(tr_s) == len(src_s):
+                basis["sentence_pairs"] = [
+                    {"n": k, "source": shorten(a, 110), "translation": shorten(b, 110)}
+                    for k, (a, b) in enumerate(zip(src_s, tr_s), 1)
+                ][:12]
+        evidence.append(basis)
+        if len([e for e in evidence if e.get("type") == "translation_basis"]) >= basis_limit:
+            break
     for seg in segments:
         if seg["type"] == "equation":
             evidence.append({
@@ -473,8 +566,8 @@ def main(argv=None):
         ("glossary_final.csv", "glossary_with_usage_stats"),
         ("qa_summary.md", "qa_summary"),
         ("qa_report.json", "qa_report"),
-        ("uncertainties.jsonl", "uncertainties_jsonl"),
-        ("source_segments.jsonl", "source_segments_jsonl"),
+        ("uncertainties.json", "uncertainties_json"),
+        ("source_segments.json", "source_segments_json"),
     ):
         if (out_dir / fname).exists():
             outputs_map[key] = fname

@@ -7,9 +7,10 @@
 1. 读 `/input/task.md`（题面/案例任务）：记录目标语言、翻译范围、必须遵守的格式/术语/引用要求、`output_contract` 字段、是否给出现成译文或术语表、异常提示（如"扫描件""部分页面缺失"）。
 2. 读 `/input/case.json`：它可能把材料写在 `materials/files/inputs/attachments` 等任意键里，或只给路径字符串。
 3. 运行 `prepare.py --case /input/case.json --task /input/task.md --work /app/work`：
-   - 自动扫描路径字符串、列举 `/input` 下文件、选出主材料（PDF 优先，其次 txt/md/tex），抽取并分段；
+   - 自动扫描 `case.json` 路径字符串、**递归**列举 `/input` 与 case 目录下文件（忽略 work/output/.git 等），按大小选主材料（PDF 优先，其次文档类），抽取并分段；支持 PDF/DOCX/HTML/TXT/MD/TeX；
    - 把 `case_id`、语言方向、`output_contract` 识别字段、文件清单、分段摘要写进 `/app/work/case_brief.md`；
-   - 若发现附带的术语/约束 CSV（含 `source_term,translation` 表头），复制到 `/app/work/glossary.csv`。
+   - 若 `case.json` 内嵌术语表（`glossary: [{source_term, translation}]` 或 `{term, target}`）或附带术语/约束 CSV（含 `source_term,translation` 表头），自动预填到 `/app/work/glossary.csv`；
+   - `case.json` 显式引用的次要材料（如 `materials/appendix.docx`、补充表）按页码顺延追加在正文后（`raw_pages.json.secondary_sources` 记录）。
 4. 读 `/app/work/case_brief.md` 与 `/app/work/segmentation_report.json`；不要盲信"标签/文件名"，以实际抽取文本为准。
 
 ## 2. 范围判定（决定覆盖率分母）
@@ -36,7 +37,7 @@ python3 $SKILL/scripts/plan_batches.py --work /app/work --target-lang zh --max-w
 python3 $SKILL/scripts/finalize.py --case /input/case.json --work /app/work --out /app/output
 # Gate FAIL：按 /app/work/qa/fix_queue.jsonl 写 fix_001.jsonl -> 重跑 finalize
 ```
-要点：题面给的术语即使与通用译法不同也必须逐字采用（把常见习惯译法放 `forbidden_variants`）；每批的 `notes` 写出译法依据，供 `evidence.translation_basis` 使用。
+要点：题面给的术语即使与通用译法不同也必须逐字采用（把常见习惯译法放 `forbidden_variants`）；**每个多句段必须输出与源句数一致的 `sentences` 数组**（漏句/数量不符会阻断 Gate），每批 `notes` 必填，供 `evidence.translation_basis` 与可核验性使用。
 
 ### 形态 B：长文/复杂版式 PDF（跨页、双栏、图表、公式，甚至扫描页）
 
@@ -48,7 +49,7 @@ cat /app/work/segmentation_report.json      # 看 warnings、low_text_pages、cr
 - 若 `needs_ocr=true`：按 `SKILL.md §5 异常 A` 用 `ocr-tool` / `tesseract` / 渲染页识别，把页文本写回 `raw_pages.json`（或保存为 `ocr.txt` 后 `prepare.py --source ocr.txt`），再继续。
 - 检查 `source_numbered.md`：图内标签应成批为 `figure_label`（非可译）；跨页段应有 `跨页接续` 标记且 `page_end` 正确；节标题不应混入正文（若少量混入，可在 `segments.jsonl` 手工拆分并在 `change_log.jsonl` 记录，保持既有 ID 不变、新 ID 续号）。
 - 预算：9000 词 ≈ 14 批（650 词/批），加术语/修复留出 <30 次请求；若案例如 15000 词，用 `--max-words 800 --max-batches 22` 并在 `limitations` 注明单批较长。
-- 表格块译文保留数值/行列；公式段原样保留；低文字页与公式图写入 `uncertainty`，不要编造。
+- 表格块（`table`）译文保留数值与 `|` 行结构；公式段原样保留；标题层级、图注、脚注与表格块已按结构分类（脚注不再混入摘要、数字碎片不再成标题）；低文字页与公式图写入 `uncertainty`，不要编造。
 
 ### 形态 C：已有译文核验 / 修改建议 / 双语对齐
 
@@ -60,7 +61,7 @@ python3 $SKILL/scripts/import_translation.py --segments /app/work/segments.jsonl
 python3 $SKILL/scripts/finalize.py --case /input/case.json --work /app/work --out /app/output
 ```
 - 导入报告 `imported N/M translatable segments (alignment=…)`：`id_marker/table/id` 可靠；`sequential`（纯段落顺序对齐）**必须人工核对**——若错位，把草稿整理成 `## [S001]` 形式的 Markdown 或 `id<TAB>translation` 的 TSV 后重导。
-- `qa_summary.md` 的 Blockers（术语/数字/引用/公式/缺译）与 Review flags（否定/限定/长度比等）就是“错误清单 + 修改建议”；每条带 `fix_hint`；把修订写入 `/app/work/translations/fix_001.jsonl`（`"revised": true`），重跑 `finalize.py` 得到修订双语稿与 `change_log` 修订记录。
+- `qa_summary.md` 的 Blockers（术语/数字/引用/公式/句级漏句/未译）与 Review flags（否定/限定/长度比/notes 缺失/句数组缺失等）就是“错误清单 + 修改建议”；每条带 `fix_hint`，禁用术语类还带 `auto_patch_preview`；把修订写入 `/app/work/translations/fix_001.jsonl`（`"revised": true`），重跑 `finalize.py` 得到修订双语稿与 `change_log` 修订记录。
 - 如果任务只需要"列出问题与建议"而不要求重译全文：仍需运行 `finalize.py` 生成证据与报告；在 `result_extra.json` 提供任务命名字段（如 `issues`、`revision_suggestions`），可以直接引用 `qa_report.json.issues` 的字段子集。
 
 ## 4. 题面额外字段（output_contract）适配
@@ -89,7 +90,7 @@ python3 $SKILL/scripts/finalize.py --case /input/case.json --work /app/work --ou
 
 | 情况 | 决策 |
 |---|---|
-| 预计批数 ≤ 28，余额充足（64 次请求） | 默认 650 词/批，逐批翻译；每 3–4 批 `merge_batches.py` 查缺失；`finalize` + 一轮修复 |
+| 预算按 `--request-budget 64` 自动限制（约 26 批），预计批数在限额内 | 默认 650 词/批，逐批翻译；每 3–4 批 `merge_batches.py` 查缺失；`finalize` + 一轮修复 |
 | 预计批数 > 28 或剩余请求 < 批数 + 8 | `plan_batches.py --max-words 800 --max-batches 20` 重新规划（自动均分，不超限）；优先级：缺译/公式/术语/数字/引用问题（P0）先修 |
 | 剩余请求不足 2 次仍有 P0 | 停止修复，运行 `finalize.py` 生成 `partial` 结果；在 `result_extra.json` 写 `"unresolved_summary"` 或直接依赖自动 `uncertainty`/`human_takeover`；绝不伪报 `success` |
 | 文本层缺失且无 OCR 工具可用 | 若 case 提供可读文本/摘要则只译可读部分并标注；否则 `--status unable --status-reason "无文字层且无法OCR"` 交付诚实结果 |
@@ -104,5 +105,5 @@ python3 $SKILL/scripts/finalize.py --case /input/case.json --work /app/work --ou
 | 数字/引用/公式被改写或漏掉 | 数值 token 多重集、引用编号/年份、交叉引用归一化、数学 span 原样比对（critical/high） |
 | 语气被强化/否定丢失 | 六组线索词表做段级复核提示（不把 may 译成“证明”等） |
 | 把"没把握"写得很确定 | `〔译名待核: …〕`/`〔原文不清: …〕` 行内标记 + `uncertainty` 强制记录 |
-| 只给大意/摘要式翻译 | 长度比检查（偏短/偏长提示）+ 逐句完整规则 + `notes` 译法依据 |
+| 只给大意/摘要式翻译、漏掉整句 | 句级对齐 `sentences` 必填 + 空句/数量不符/整句未译阻断（sentence_missing critical、sentence_alignment_mismatch high、sentence_untranslated high）+ 长度比提示 |
 | 声称完成但缺字段/无证据 | `result_check.py` 合同字段校验 + 自动生成 evidence/uncertainty/change_log + `status` 诚实降级 |

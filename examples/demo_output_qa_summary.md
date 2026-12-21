@@ -1,6 +1,6 @@
 # 译文核验报告（QA summary）
 
-> **示例输出（非正式评测结果）**：由 `paper-translation-evidence v1.0.0` 在 `examples/demo_input.txt`（公开论文 BERT 节选，598 词，9 段）上实际运行生成，仅用于演示接口与完整流程，不是平台正式案例答案。
+> **示例输出（非正式评测结果）**：由 `paper-translation-evidence v1.1.0` 在 `examples/demo_input.txt`（公开论文 BERT 节选，598 词，9 段）上实际运行生成，仅用于演示接口与完整流程，不是平台正式案例答案。
 
 - Gate: **PASS** — blockers(critical/high) = 0, review flags(medium/low) = 0
 - Segments: 9 translatable / 9 total; translated 9; coverage 100.0%
@@ -22,6 +22,8 @@
 | 因果线索保留 | 100.0% | 含线索段 1，检出 1（启发式，仅复核提示） |
 | 转折/让步线索保留 | n/a | 含线索段 0，检出 0（启发式，仅复核提示） |
 | 范围/程度限定线索保留 | 100.0% | 含线索段 2，检出 2（启发式，仅复核提示） |
+| 句级对齐 | 6/6 多句段对齐 | 提供 sentences 数组 6 段；数量不一致 0；空句/漏句 0 |
+| 译法依据(notes) | 9/9 段 | 缺失 0 段；result.json 另含自动依据（术语/数字/引用/公式保留清单） |
 | 疑似未翻译段 | 0 | 无 |
 | 长度比中位数 | 1.602 | 中文汉字/英文词；偏短 0 段，偏长 0 段 |
 | 存疑标注 | 0 条译者声明 + 0 处行内标记 | 详见 uncertainties.jsonl |

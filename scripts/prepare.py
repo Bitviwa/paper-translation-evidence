@@ -34,8 +34,10 @@ from pipeline_lib import (  # noqa: E402
 from build_result import collect_required_fields  # noqa: E402
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-SOURCE_EXTS = {".pdf", ".txt", ".md", ".markdown", ".json", ".csv", ".tsv", ".docx", ".html", ".tex"}
-IGNORE_NAMES = {"task.md", "case.json", "config.json", "challenge.json", "case_brief.md"}
+SOURCE_EXTS = {".pdf", ".txt", ".md", ".markdown", ".json", ".csv", ".tsv", ".docx", ".html", ".htm", ".xhtml", ".tex"}
+DOC_EXTS = {".pdf", ".txt", ".md", ".markdown", ".docx", ".html", ".htm", ".xhtml", ".tex"}
+IGNORE_NAMES = {"task.md", "case.json", "config.json", "challenge.json", "case_brief.md", "readme.md", "license", "changelog.md"}
+IGNORE_DIRS = {"work", "output", ".git", "node_modules", "__pycache__", "skills", ".workbuddy"}
 
 
 def iter_strings(obj):
@@ -86,13 +88,21 @@ def discover_files(case, case_dir: Path, work: Path, skip_paths=None):
                             break
                 else:
                     add(p, "case_reference")
-    # directory scan (case file directory and /input)
+    # recursive directory scan (case file directory and /input), depth-limited
     for base in {case_dir, Path("/input")}:
         if not base.exists() or not base.is_dir():
             continue
         try:
-            for p in base.iterdir():
-                if p.is_file() and p.suffix.lower() in SOURCE_EXTS and p.name not in IGNORE_NAMES:
+            for p in sorted(base.rglob("*")):
+                if not p.is_file():
+                    continue
+                try:
+                    rel = p.relative_to(base)
+                except Exception:
+                    continue
+                if len(rel.parts) > 4 or any(part.lower() in IGNORE_DIRS or part.startswith(".") for part in rel.parts[:-1]):
+                    continue
+                if p.suffix.lower() in SOURCE_EXTS and p.name.lower() not in IGNORE_NAMES:
                     add(p, f"scan:{base}")
         except Exception:
             pass
@@ -100,13 +110,59 @@ def discover_files(case, case_dir: Path, work: Path, skip_paths=None):
 
 
 def pick_primary(files):
-    pdfs = [f for f in files if f["name"].lower().endswith(".pdf")]
+    def docs(exts, origin_ok=None):
+        return [f for f in files if f["name"].lower().endswith(tuple(exts))
+                and (origin_ok is None or f.get("origin") == origin_ok)]
+    pdfs = docs((".pdf",), "case_reference") or docs((".pdf",))
     if pdfs:
         return sorted(pdfs, key=lambda f: -f["size"])[0]
-    textual = [f for f in files if f["name"].lower().endswith((".md", ".markdown", ".txt", ".tex", ".json"))]
-    if textual:
-        return sorted(textual, key=lambda f: -f["size"])[0]
-    return files[0] if files else None
+    ref = [f for f in files if f.get("origin") == "case_reference" and f["name"].lower().endswith(tuple(DOC_EXTS))]
+    pool = ref or [f for f in files if f["name"].lower().endswith(tuple(DOC_EXTS))]
+    if pool:
+        return sorted(pool, key=lambda f: -f["size"])[0]
+    if files:
+        return sorted(files, key=lambda f: -f["size"])[0]
+    return None
+
+
+def extract_embedded_glossary(case):
+    """Find a glossary list embedded in case.json: [{source_term|term|source, translation|target|zh|译名}, ...]."""
+    rows = []
+    def walk(node, depth=0):
+        if depth > 5:
+            return
+        if isinstance(node, dict):
+            keys = {str(k).lower() for k in node.keys()}
+            if len(keys) >= 2 and (
+                (keys & {"source_term", "source", "term", "en", "src"}) and (keys & {"translation", "target", "zh", "cn", "译名", "translation_zh"})
+            ):
+                lower = {str(k).lower(): v for k, v in node.items()}
+                src = None
+                for k in ("source_term", "source", "term", "en", "src"):
+                    if isinstance(lower.get(k), str) and lower[k].strip():
+                        src = lower[k].strip()
+                        break
+                tgt = None
+                for k in ("translation", "target", "zh", "cn", "译名", "translation_zh"):
+                    if isinstance(lower.get(k), str) and lower[k].strip():
+                        tgt = lower[k].strip()
+                        break
+                if src and tgt and len(src) <= 80 and len(tgt) <= 80:
+                    rows.append((src, tgt))
+                    return
+            for v in node.values():
+                walk(v, depth + 1)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v, depth + 1)
+    walk(case)
+    uniq = []
+    seen = set()
+    for a, b in rows:
+        if a.lower() not in seen:
+            seen.add(a.lower())
+            uniq.append((a, b))
+    return uniq
 
 
 def run_step(script, args):
@@ -205,6 +261,49 @@ def main(argv=None):
 
     raw_path = work / "raw_pages.json"
     rc, _, _ = run_step("extract_pdf.py", ["--input", primary["path"], "--out", str(raw_path)])
+    # Secondary materials explicitly referenced by case.json (e.g. supplementary tables/appendix) are appended
+    secondary = []
+    for f in files:
+        if f["path"] == primary["path"] or f.get("origin") != "case_reference":
+            continue
+        if not f["name"].lower().endswith(tuple(DOC_EXTS)) or f["name"].lower().endswith(".json"):
+            continue
+        secondary.append(f)
+    if rc == 0 and secondary and raw_path.exists():
+        combined = read_json(raw_path)
+        pages = list(combined.get("pages", []))
+        offset = len(pages)
+        for f in secondary[:6]:
+            tmp = work / ("_extra_raw_" + re.sub(r"[^A-Za-z0-9_.-]", "_", f["name"]) + ".json")
+            rc_e, _, _ = run_step("extract_pdf.py", ["--input", f["path"], "--out", str(tmp)])
+            if rc_e != 0 or not tmp.exists():
+                continue
+            try:
+                extra = read_json(tmp)
+            except Exception:
+                continue
+            for pg in extra.get("pages", []):
+                pg = dict(pg)
+                pg["source_file"] = f["name"]
+                pg["page_original"] = pg.get("page")
+                pg["page"] = offset + 1
+                offset += 1
+                pages.append(pg)
+            combined.setdefault("warnings", []).extend(f"{f['name']}: {w}" for w in extra.get("warnings", []))
+            combined.setdefault("secondary_sources", []).append({"file": f["name"], "extractor": extra.get("extractor"), "pages": len(extra.get("pages", []))})
+            try:
+                tmp.unlink()
+            except Exception:
+                pass
+        combined["pages"] = pages
+        combined["page_count"] = len(pages)
+        combined["low_text_pages"] = [p["page"] for p in pages if p.get("extractor_page_chars", 999) if len(str(p.get("text", "")).strip()) < 120]
+        write_json(raw_path, combined)
+        if combined.get("secondary_sources"):
+            lines.append("## Secondary materials appended\n")
+            for ss in combined["secondary_sources"]:
+                lines.append(f"- `{ss['file']}`（{ss['pages']} 页，extractor={ss['extractor']}）已接在正文之后，页码顺延。")
+            lines.append("")
     if rc == 2:
         status["needs_ocr"] = True
         lines.append("## Next step\n")
@@ -218,8 +317,19 @@ def main(argv=None):
     rc2, _, _ = run_step("glossary.py", ["mine", "--segments", str(work / "segments.jsonl"), "--out", str(work / "glossary_candidates.csv"), "--max", str(args.max_candidates)])
     status["prepared"] = rc == 0 and rc2 == 0
 
+    # If the case embeds a glossary list, seed work/glossary.csv
+    embedded = extract_embedded_glossary(case) if isinstance(case, dict) else []
+    if embedded and not (work / "glossary.csv").exists():
+        import csv as _csv
+        with open(work / "glossary.csv", "w", encoding="utf-8-sig", newline="") as f:
+            w = _csv.writer(f)
+            w.writerow(["source_term", "translation", "allowed_variants", "forbidden_variants",
+                        "case_sensitive", "match_plural", "notes", "evidence"])
+            for a, b in embedded:
+                w.writerow([a, b, "", "", "false", "true", "auto-seeded from case.json", "case.json"])
+        lines.append(f"- Seeded `work/glossary.csv` with {len(embedded)} entries extracted from case.json (review & lock).")
     # If the case bundles a glossary/constraint CSV with ready translations, seed work/glossary.csv
-    seeded = False
+    seeded = bool(embedded and (work / "glossary.csv").exists())
     for f in files:
         if f["path"] == primary["path"]:
             continue

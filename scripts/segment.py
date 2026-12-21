@@ -26,6 +26,7 @@ from pipeline_lib import (  # noqa: E402
     setup_stdio,
     sha1_text,
     shorten,
+    split_sentences,
     word_count,
     write_json,
     write_jsonl,
@@ -53,17 +54,28 @@ META_RE = re.compile(
     r"^(?:arxiv:|doi:|https?://|www\.|received\b|accepted\b|published\b|copyright\b|"
     r"\u00a9|this article is licensed|open access|preprint\b|under review\b|"
     r"keywords?\b|key words\b|index terms\b|journal homepage|contents lists available|"
-    r"vol(?:ume)?\.?\s*\d+|issn\b|isbn\b|available online|www\.|downloaded from)",
+    r"vol(?:ume)?\.?\s*\d+|issn\b|isbn\b|available online|www\.|downloaded from|"
+    r"proceedings\b|conference on\b|published as\b|workshop\b|"
+    r"\d{1,2}(?:st|nd|rd|th)\s+conference\b|"
+    r"provided proper attribution|attribution is provided|this (?:work|version) is|"
+    r"to appear in|submitted to|preprint under|license to arXiv)",
+    re.I,
+)
+FOOTNOTE_RE = re.compile(
+    r"^[\*\u2217\u2020\u2021\u00a7\u00b6]\s*|^(?:corresponding author|e-?mail\s*:|present address|"
+    r"equal contribution|these authors contributed|\u2020\u2021|\*\s*equal)",
     re.I,
 )
 ABSTRACT_RE = re.compile(r"^(abstract|summary)\b[\s:.\u2014\u2013\-]*", re.I)
 CAPTION_RE = re.compile(
     r"^(?:fig(?:ure)?s?\.?|table|tab\.|scheme|chart|box|plate|algorithm|listing|"
     r"extended\s+data\s+fig(?:ure)?\.?|supplementary\s+(?:fig(?:ure)?|table)\.?)\s*"
-    r"(?:S?\d+[A-Za-z]?|[IVX]+)\b",
+    r"(?:S?\d+[A-Za-z]?|[IVX]+)(?:\s*[:.\u2014\u2013\-|]|\s*$|\s+[A-Z])",
     re.I,
 )
-TABLE_CAPTION_RE = re.compile(r"^(?:table|tab\.)\s*(?:S?\d+[A-Za-z]?|[IVX]+)\b", re.I)
+TABLE_CAPTION_RE = re.compile(
+    r"^(?:table|tab\.)\s*(?:S?\d+[A-Za-z]?|[IVX]+)(?:\s*[:.\u2014\u2013\-|]|\s*$|\s+[A-Z])", re.I
+)
 MATH_CHARS = set("=+\u2212-\u00d7\u00f7\u00b1\u2248\u2264\u2265\u2260\u221e\u2211\u220f\u222b\u221a\u2202\u2207"
                  "\u03b1\u03b2\u03b3\u03b4\u03b5\u03b6\u03b7\u03b8\u03b9\u03ba\u03bb\u03bc\u03bd\u03be\u03c0"
                  "\u03c1\u03c3\u03c4\u03c5\u03c6\u03c7\u03c8\u03c9\u0393\u0394\u0398\u039b\u039e\u03a0\u03a3"
@@ -112,13 +124,14 @@ def is_equation(text: str) -> bool:
 
 def is_table_like(text: str, after_table_caption: bool) -> bool:
     t = text.strip()
-    if after_table_caption and len(t) < 1500:
-        return True
     tokens = t.split()
     if len(tokens) < 6 or len(t) > 1200:
         return False
     num_tokens = sum(1 for tok in tokens if re.search(r"\d", tok))
-    return num_tokens / len(tokens) >= 0.4 and len(tokens) <= 80
+    numeric_frac = num_tokens / max(1, len(tokens))
+    if after_table_caption and len(t) < 1500 and (numeric_frac >= 0.25 or "|" in t or "\n" in t):
+        return True
+    return numeric_frac >= 0.4 and len(tokens) <= 80
 
 
 def is_metadata(text: str) -> bool:
@@ -164,6 +177,13 @@ def collect_items(raw: dict):
         blocks = pg.get("blocks") or []
         if blocks:
             for b in blocks:
+                if b.get("kind") == "table":
+                    raw = clean_text_block(b.get("text", ""))
+                    lines = [normalize_ws(ln) for ln in raw.split("\n") if ln.strip()]
+                    if lines:
+                        items.append({"page": pno, "text": "\n".join(lines), "hint": "table_extracted",
+                                      "bbox": b.get("bbox"), "table_rows": b.get("table_rows")})
+                    continue
                 txt = clean_text_block(b.get("text", ""))
                 txt = normalize_ws(txt)
                 if not txt:
@@ -323,6 +343,26 @@ def mark_figure_labels(items):
 # Main segmentation
 # ---------------------------------------------------------------------------
 
+def split_leading_equation(text: str):
+    """If a block starts with a compact formula ending in (n) followed by prose, split them."""
+    t = (text or "").strip()
+    if not (6 <= len(t) <= 1400):
+        return None
+    m = re.match(r"^(.{3,260}?\(\d{1,2}[a-z]?\))\s+([A-Z][a-z].{20,})$", t)
+    if not m:
+        return None
+    head, rest = m.group(1).strip(), m.group(2).strip()
+    if not re.search(r"[=+\u2212\u00d7\u00b1\u221a\u03a3\u03b1-\u03c9]|\b(?:sin|cos|max|softmax|exp|log|min)\b", head):
+        return None
+    math_n = sum(1 for ch in head if ch in MATH_CHARS or ch.isdigit() or ch in "=+()[]")
+    if math_n / max(1, len(head)) < 0.16:
+        return None
+    # avoid splitting ordinary prose that merely cites an equation like "... shown in Eq. (1) ..."
+    if re.search(r"\b(?:fig(?:ure)?|table|section|eq(?:uation)?s?)\.?\s*$", head, re.I):
+        return None
+    return head, rest
+
+
 def classify_and_build(items):
     segments = []
     state = {
@@ -351,13 +391,22 @@ def classify_and_build(items):
         })
 
     for item in items:
-        text = normalize_ws(item["text"])
         page = item["page"]
         hint = item.get("hint", "")
+        if hint == "table_extracted":
+            text = item["text"].strip()
+        else:
+            text = normalize_ws(item["text"])
         if not text:
             continue
         low = text.lower()
         first_page = page == 1 or not state["seen_title"]
+
+        # ---- extracted table matrix (rows preserved verbatim) ----------------
+        if hint == "table_extracted":
+            state["table_caption"] = False
+            add("table", text, page, translatable=True, flags=["table_extracted"])
+            continue
 
         # ---- figure labels (vector diagram text, preserved verbatim) --------
         if hint == "figure_label":
@@ -382,22 +431,31 @@ def classify_and_build(items):
 
         # ---- front matter --------------------------------------------------
         if not state["seen_title"]:
-            if is_metadata(text) or low.startswith("abstract"):
-                if low.startswith("abstract") and not state["seen_title"]:
-                    # Paper without a parsable title block; still allow abstract.
-                    pass
-                else:
-                    add("metadata", text, page, translatable=False, section="Front matter")
-                    continue
-            if 8 <= len(text) <= 320 and not ABSTRACT_RE.match(text) and not META_RE.match(text):
+            if low.startswith("abstract"):
+                pass  # paper/excerpt without a parsable title block; treat as abstract body
+            elif is_metadata(text):
+                add("metadata", text, page, translatable=False, section="Front matter")
+                continue
+            elif (
+                8 <= len(text) <= 320 and not ABSTRACT_RE.match(text) and not META_RE.match(text)
+                and not re.match(r"^(?:provided|this |submitted|preprint|accepted|under review)", low)
+                and not text.endswith(",") and not text.endswith(".")
+            ):
                 state["seen_title"] = True
                 state["section"] = "Title"
                 add("title", text, page, translatable=True, section="Title")
                 continue
-            add("metadata", text, page, translatable=False, section="Front matter")
-            continue
+            elif len(text) > 320 or text.endswith((".", "?", "!")):
+                # excerpt / untitled document that starts directly with prose
+                state["seen_title"] = True
+                if "abstract" in low[:40]:
+                    state["seen_abstract"] = True
+                state["section"] = "Abstract" if low.startswith("abstract") else "Front matter"
+            else:
+                add("metadata", text, page, translatable=False, section="Front matter")
+                continue
 
-        if is_metadata(text):
+        if is_metadata(text) or (len(text) < 180 and re.search(r"conference on|proceedings of|published as|workshop on", low)):
             add("metadata", text, page, translatable=False, section="Front matter")
             continue
 
@@ -420,12 +478,17 @@ def classify_and_build(items):
             aff_re = re.compile(
                 r"(universit|institut|department|school of|college|faculty|laborator|center|centre|"
                 r"academy|hospital|corporation|inc\.|ltd|company|email|correspond|@|\bhttp)", re.I)
+            name_pairs = len(re.findall(r"\b[A-Z][a-z]+\s+[A-Z][a-z]+\b", text))
+            # multi-author blocks (names + emails + star marks or commas) are kept verbatim
+            if len(text) < 500 and (name_pairs >= 2 or (name_pairs >= 1 and re.search(r"@|\u2217|\*|\u2020|\u2021", text))):
+                add("authors", text, page, translatable=False, section="Authors")
+                continue
             if aff_re.search(text) and len(text) < 700:
                 add("affiliation", text, page, translatable=True, section="Affiliations",
                     flags=([] if "@" not in text else ["contains_email"]))
                 continue
             if state["front_index"] <= 3 and len(text) < 420 and (
-                re.search(r"\band\b|,", text) or re.search(r"[A-Z][a-z]+\s+[A-Z][a-z]+", text)
+                re.search(r"\band\b|,", text) or name_pairs >= 1
             ) and not text.endswith("."):
                 add("authors", text, page, translatable=False, section="Authors")
                 continue
@@ -433,16 +496,16 @@ def classify_and_build(items):
                 add("affiliation", text, page, translatable=True, section="Affiliations")
                 continue
 
-        # in-text abstract paragraphs when only an "Abstract" heading was seen
-        if state["abstract_heading_only"] and state["section"].lower().startswith("abstract"):
-            if len(text) > 120:
-                add("abstract", text, page, translatable=True, section="Abstract")
-                continue
-
-        # footnotes
-        if re.match(r"^[\*\u2020\u2021\u00a7\u00b6]\s*|^(?:corresponding author|e-?mail\s*:|present address|equal contribution|these authors contributed)", text, re.I) and len(text) < 500:
+        # footnotes (author notes, corresponding author, equal contribution...)
+        if FOOTNOTE_RE.search(text) and len(text) < 1400:
             add("footnote", text, page, translatable=True, flags=["footnote"])
             continue
+
+        # in-text abstract paragraphs when only an "Abstract" heading was seen
+        if state["abstract_heading_only"] and state["section"].lower().startswith("abstract"):
+            if len(text) >= 100 and not FOOTNOTE_RE.search(text):
+                add("abstract", text, page, translatable=True, section="Abstract")
+                continue
 
         # references
         if state["in_refs"]:
@@ -477,7 +540,17 @@ def classify_and_build(items):
                 add("list_item", b, page, translatable=True)
             continue
 
-        # default paragraph / abstract
+        # default paragraph / abstract; split a formula + following prose block at its "(n)" tag
+        eq_split = split_leading_equation(text)
+        if eq_split:
+            eq_part, rest = eq_split
+            add("equation", eq_part, page, translatable=False, preserve=["verbatim"])
+            if rest:
+                if state["section"].lower() == "abstract":
+                    add("abstract", rest, page, translatable=True, section="Abstract")
+                else:
+                    add("paragraph", rest, page, translatable=True)
+            continue
         if state["section"].lower() == "abstract" or state["abstract_heading_only"] and state["section"].lower().startswith("abstract"):
             add("abstract", text, page, translatable=True, section="Abstract")
         else:
@@ -570,6 +643,10 @@ def classify_and_build(items):
             else:
                 locator = f"{page_loc} \u00b7 {label}"
         src = seg["source"].strip()
+        src_lang = "en"
+        if re.search(r"[\u4e00-\u9fff]", src) and len(re.findall(r"[\u4e00-\u9fff]", src)) > len(re.findall(r"[A-Za-z]", src)):
+            src_lang = "zh"
+        sents = split_sentences(src, src_lang) if t not in ("equation", "table", "figure_label") else []
         rec = {
             "id": sid,
             "index": i,
@@ -584,6 +661,9 @@ def classify_and_build(items):
             "flags": sorted(set(seg.get("flags", []))),
             "char_count": len(src),
             "word_count": word_count(src),
+            "source_lang": src_lang,
+            "sentence_count": len(sents) if sents else 1,
+            "sentences": sents if len(sents) > 1 else ([src] if sents else []),
             "source_sha1": sha1_text(src)[:16],
         }
         final.append(rec)

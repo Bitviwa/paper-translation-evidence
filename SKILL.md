@@ -10,8 +10,16 @@ description: "Translate research papers or excerpts into evidence-linked bilingu
 每个译文段都有稳定段号与原文定位（页码 · 章节 · 段序），每个关键结论都能回到原文。
 
 - 该 Skill 安装在 `/skills/weekly-skill`（若在别处，以下路径把 `/skills/weekly-skill` 换成本文件所在目录）。
-- 所有脚本仅依赖 Python 3.9+ 标准库；PDF 抽取自动尝试 `pdfplumber → PyMuPDF → pypdf → pdftotext`，都不可用时转入 OCR 回退。
+- 所有脚本仅依赖 Python 3.9+ 标准库；PDF 抽取自动尝试 `pdfplumber → PyMuPDF → pypdf → pdftotext`，都不可用时转入 OCR 回退；另支持 DOCX / HTML / TXT / MD / TeX / JSON pages 输入与多材料追加。
 - 默认语言对：英文 → 简体中文（可用 `--source-lang/--target-lang` 调整；规则同样适用于其他目标语言）。
+
+> **最短路径（先照这个跑，细节再查下文）**
+> 1) `python3 $SKILL/scripts/prepare.py --case /input/case.json --task /input/task.md --work /app/work`
+> 2) 读 `work/case_brief.md` + `work/glossary_candidates.csv`，写 `work/glossary.csv`，`python3 $SKILL/scripts/glossary.py lock --csv work/glossary.csv --out work/glossary.locked.json`
+> 3) `python3 $SKILL/scripts/plan_batches.py --work /app/work --target-lang zh --max-words 650`
+> 4) 逐批阅读 `work/batches/batch_XXX.md` 并把 JSONL 写到 `work/translations/part_XXX.jsonl`（**多句段必须带 `sentences` 数组，`notes` 必填**）
+> 5) `python3 $SKILL/scripts/finalize.py --case /input/case.json --work /app/work --out /app/output`；按 `work/qa/fix_queue.jsonl` 写 `work/translations/fix_001.jsonl` 重跑，直到 **Gate PASS** 且 **result_check PASS**。
+> 记住 3 条硬规则：**术语逐字用锁定译名；逐句对齐不漏句（`sentences` 长度=源句数）；数字/引用/交叉引用/公式原样保留。**
 
 ## 1. 何时触发 / 适用边界
 
@@ -30,6 +38,7 @@ references/
   OUTPUT_CONTRACT.md             result.json / evidence / uncertainty 字段契约与状态判定
   CASE_ADAPTATION.md             如何适配不同案例：范围、output_contract、已有译文、异常
   SCORING_ALIGNMENT.md           评分维度 → 产物/证据对照（供复核与自检）
+  BENCHMARKS.md                  错误注入基准、消融与两案例对照实测（可复算）
 assets/
   glossary_seed.csv              可选通用学术词表种子（复制后按领域增删，勿盲用）
   cue_lexicon.json               否定/推测/因果/转折/限定线索词表（verify.py 使用）
@@ -42,19 +51,24 @@ scripts/
   plan_batches.py                预算感知分批 + 自包含批次任务包（含前文锚点与锁定术语）
   merge_batches.py               合并 JSONL、容错解析、按 ID 应用修订覆盖、报告缺失
   import_translation.py          审校模式：导入已有译文（JSONL/TSV/Markdown/顺序段落）
-  verify.py                      机器核验：覆盖率/术语/数字/引用/交叉引用/公式/线索/漏译
-  render.py                      双语 Markdown/TSV + 可筛选/可打印 HTML + 术语使用统计
+  verify.py                      机器核验：覆盖率/句级对齐漏句/术语/数字/引用/交叉引用/公式/线索/未翻译/notes
+  render.py                      双语 Markdown/TSV（含句级对齐列）+ 可筛选/可打印 HTML + 术语使用统计
   build_result.py                汇总 result.json（状态、证据、不确定性、变更记录）
   result_check.py                对照 case.output_contract 与标准 schema 做交付前检查
   finalize.py                    一键：合并→术语核验→译文核验→渲染→result→检查→manifest
-  pipeline_lib.py                公共工具（IO/词数/语言/片段处理）
+  pipeline_lib.py                公共工具（IO/词数/语言/片段处理/中英句子切分/公式归一化）
+tests/
+  benchmark.py                   错误注入基准 + 消融脚本（独立临时目录运行，不改交付物）
+  benchmark_report.md / .json    实测结果（14 类错误注入 100% 召回、0 误报、9 项消融）
 templates/
   glossary_template.csv          术语表表头模板（含一行 # 注释示例，可保留）
   result_extra.example.json      案例 output_contract 额外字段写法示例
   translation_record_example.txt 单段译文 JSONL 记录示例（标明为示例）
 examples/                        最小调用示例（真实公开论文节选，全部标注“示例”）
   demo_input.txt / demo_glossary.csv / demo_case.json / demo_commands.md
+  demo_translations.txt          示例译文 JSONL（含 sentences 句级对齐与 notes，.txt 后缀仅为提交格式）
   demo_output_*.md / demo_comparison.md
+LICENSE / CHANGELOG.md           开源许可与版本变更记录
 README.md                        人类可读的使用、复用与维护说明
 SUBMISSION.md                    本题提交说明：好任务 / 好作品 / 好效果
 ```
@@ -69,7 +83,7 @@ SUBMISSION.md                    本题提交说明：好任务 / 好作品 / �
 2. 读 `/input/case.json` 的键与材料路径；不要假定字段名固定，`scripts/prepare.py` 会自动扫描路径并识别常见 `output_contract` 结构，把结果写到 `work/case_brief.md`。
 
 `/app/output` 最终应包含（由 `finalize.py` 生成）：
-`result.json`、`bilingual.md`、`bilingual.tsv`、`bilingual.html`、`glossary_final.csv`、`qa_summary.md`、`qa_report.json`、`uncertainties.jsonl`、`source_segments.jsonl`、`manifest.json`。
+`result.json`、`bilingual.md`、`bilingual.tsv`（新增 `sentence_alignment`、`translated_sentences` 列）、`bilingual.html`、`glossary_final.csv`、`qa_summary.md`、`qa_report.json`、`uncertainties.json`、`source_segments.json`、`manifest.json`（输出目录一律用 `.json`，中间 `work/` 仍用 `.jsonl`）。
 `result.json` 必含 `case_id`、`status`（`success|partial|unable|refused`）、`status_reason`、`outputs`、`evidence`、`uncertainty`、`change_log`，并覆盖案例 `output_contract` 的每个字段（见 §6）。
 
 ## 4. 主流程（新翻译任务；照此执行）
@@ -109,7 +123,8 @@ cat $W/glossary_candidates.csv
 - 规则：**先纳入 task.md/case.json 明确给出的术语与译名（逐字照用，优先级最高）**；再从候选与全文（标题/摘要/正文/图表题注/结论）补充 15–40 个高频领域术语。
 - 每条只给**一个锁定译名**；常见错误译法放 `forbidden_variants`（分号分隔）；可接受变体放 `allowed_variants`；缩写/专名可 `translation` 与原文相同；`evidence` 写首次出现位置（如 `p.1 Abstract`）。
 - 纯规则引擎会在每批提示中注入本批命中的术语，并在核验阶段逐段检查译文是否逐字使用锁定译名——这不是“写在提示里”，而是可复算的约束。
-- 若上游提供了现成术语/约束 CSV，`prepare.py` 会自动复制为 `$W/glossary.csv`（在 `case_brief.md` 中有提示），仍需人工检查补全。
+- 若 `case.json` 内嵌术语表（如 `glossary: [{source_term, translation}]` 或 `{term, target}`），`prepare.py` 会自动提取并预填 `$W/glossary.csv`（`case_brief.md` 有提示）；若上游另附术语/约束 CSV 也会自动复制为 `$W/glossary.csv`。两者都仍需人工检查后再 `lock`。
+- 锁定后 `forbidden_variants` 与锁定译名重叠不会再误报（例如“可并行化”不会因包含“并行化”被判违规）；`glossary.py check` 会给出逐段违反类型与修复提示。
 
 ```bash
 python3 $SKILL/scripts/glossary.py lock --csv $W/glossary.csv --out $W/glossary.locked.json
@@ -124,7 +139,7 @@ python3 $SKILL/scripts/plan_batches.py --work $W --target-lang zh --max-words 65
 ```
 - 生成 `$W/batches/batch_001.md …`、`batch_index.json`、`plan_summary.md`；`$W/translations/` 用于放结果。
 - 每个任务包自包含：输出 JSONL 规范、翻译约束、锁定术语表（小表全量；大表为本批命中 + 核心术语）、**上文锚点**（上一段原文末尾与定位）、待译段落（含段号/定位/类型/词数/命中术语）。
-- 预算参考：平台每案例 64 次模型请求 / 900 秒 / 单次 16k tokens。默认 650 词/批时，9000 词论文约 14 批，留足余量；若预算更紧可提高到 `--max-words 800`、`--max-batches 20`（脚本会自动把超限规划压到不超过最大批数，并在 `plan_summary.md` 写明）。若预算有余，降低 `--max-words` 可提升单批专注度。
+- 预算参考：平台每案例 64 次模型请求 / 900 秒 / 单次 16k tokens。脚本按 `--request-budget 64` 自动限制批数（估 `2 请求/批 + 10 请求开销` → 最多约 26 批），超限时自动调大每批词数并在 `plan_summary.md` 警告。默认 650 词/批时，9000 词论文约 14 批，留足余量；常按 `--max-words 650`（长文）或 `--max-words 800`（紧张）规划，`--request-budget` 可按实际调整。
 
 ### 第 3 步：逐批翻译并写入 JSONL
 
@@ -132,9 +147,10 @@ python3 $SKILL/scripts/plan_batches.py --work $W --target-lang zh --max-words 65
 1. 完整阅读任务包（尤其：锁定术语表、上文锚点、每条约束）。
 2. 逐段翻译，输出到对应文件（默认 `$W/translations/part_XXX.jsonl`，以任务包头写的绝对路径为准）。
 3. 每行一个 JSON 对象，**每个 ID 恰好一次**：
-   `{"id":"S012","translation":"……","notes":"……","uncertainty":[]}`
+   `{"id":"S012","translation":"……","sentences":["第1句译文","第2句译文"],"notes":"……","uncertainty":[]}`
    - `translation`：完整译文（不要摘要/改写/漏句；不改段号，不合并段落）。
-   - `notes`：本段译法依据（用到的锁定术语、指代消解、限定/否定处理、保留的引用/公式），供人工复核。
+   - `sentences`：**多句段落必填**。任务包已给出源句切分 `[1][2]…`，`sentences` 长度与顺序必须与源句一一对应、每项非空；`translation` 为各句按序拼接。单句段/表格段可省略。空句会触发 `sentence_missing`(critical)，数量不符触发 `sentence_alignment_mismatch`(high)，整句留英文触发 `sentence_untranslated`(high)，全部阻断 Gate。
+   - `notes`：**必填**，至少 1 条本段译法依据（锁定术语、指代/否定/限定处理、保留的引用/公式/数字）；缺 notes 记 `notes_missing`(low) 且 `result.json` 证据不足。
    - `uncertainty`：`[{"type":"term|formula|ambiguous|ocr|other","detail":"…"}]`；无则 `[]`。译不准处在译文正文用 `〔译名待核: …〕`/`〔原文不清: …〕` 显式标出，禁止含糊带过或编造。
 4. 严格按 `references/TRANSLATION_RULES.md` 执行，尤其：
    - 术语逐字用锁定译名、禁用译名不得出现；
@@ -161,7 +177,7 @@ python3 $SKILL/scripts/finalize.py --case /input/case.json --work $W --out $OUT
 
 **修复闭环**（最多循环到 Gate PASS 或预算剩余不足 2 次请求）：
 1. 打开 `$W/qa/qa_summary.md`（Blockers / Review flags 表）与 `$W/qa/fix_queue.jsonl`（按段聚合：原文、当前译文、问题、修复提示）。
-2. 只重译/修订被标记的段，写入 `$W/translations/fix_001.jsonl`（后续 `fix_002.jsonl`…；同一 ID 覆盖旧译文并自动在 `change_log` 记录修订）。每行仍需 `id` 与 `translation`，可带 `notes`/`uncertainty`/`"revised": true`。
+2. 只重译/修订被标记的段，写入 `$W/translations/fix_001.jsonl`（后续 `fix_002.jsonl`…；同一 ID 覆盖旧译文并自动在 `change_log` 记录修订）。每行仍需 `id` 与 `translation`（多句段保留/修正 `sentences`），可带 `notes`/`uncertainty`/`"revised": true`。`fix_queue.jsonl` 每条带 `priority`(P0/P1/P2)、`risk`、`issue_codes`、`hints`；禁用译名类问题还带 `auto_patch_preview`（确定替换预览，须核对后再用）。
    - 例：术语缺失 → 将本段该术语改为锁定译名；数字缺失 → 把缺失数值原样补回；引用缺失 → 恢复 `[12]`/`(Author, Year)`；公式缺失 → 整段公式原样复制；漏译段 → 补完整段译文。
 3. 重跑 `finalize.py`。直到 `QA gate=PASS` 且 `result_check=PASS`。
 4. **预算耗尽仍有 blocker 时不得隐瞒**：保持 `finalize.py` 的默认状态（会自动降级为 `partial`），在 `work/result_extra.json` 或 `work/change_log.jsonl` 中说明未解决段号与原因；`result.json` 的 `uncertainty` / `human_takeover` 会逐条列出。
@@ -172,6 +188,7 @@ python3 $SKILL/scripts/finalize.py --case /input/case.json --work $W --out $OUT
 ```bash
 python3 $SKILL/scripts/result_check.py --case /input/case.json --result $OUT/result.json
 python3 $SKILL/scripts/verify.py --work $W --out-dir $W/qa   # 如需单独重跑核验
+python3 $SKILL/tests/benchmark.py --out-dir /tmp/pt_bench    # 可选：自检核验器（14 类错误注入召回 + 消融，约 15 秒）
 ```
 检查并汇报：`status`、`gate.pass`、覆盖率、术语一致率、数字/引用/公式保留率、未解决 blocker 段号、存疑清单数量、输出文件列表。最终回复用户时给出简明摘要（不要贴整篇译文），并说明 `status` 与仍需人工确认的位置。
 
@@ -180,7 +197,8 @@ python3 $SKILL/scripts/verify.py --work $W --out-dir $W/qa   # 如需单独重�
 | 情况 | 识别信号 | 处置 | 状态/记录 |
 |---|---|---|---|
 | A. 扫描件/无文字层 | `prepare.py` 返回 `needs_ocr=true`；`raw_pages.json.warnings` 含 `no_text_layer` 或 `low_text_pages` 多 | 用环境自带 `ocr-tool`（或 tesseract / 渲染页 + 视觉识别）逐页 OCR，把页文本写入 `raw_pages.json` 的 `pages[].text`（保持 JSON 形状；可直接改已有文件或新建后替换），然后重跑 `segment.py --raw ... --out-dir $W`、`glossary.py mine ...`，再按主流程走并把 `prepare_status` 视为已准备 | 若全部页不可读：`status=unable`，`status_reason` 写明；部分页不可读：可译可读部分，`status=partial`，低文字页写进 `uncertainty`/`unreported` |
-| B. 文件加密/损坏/非论文 | 抽取报错、0 页、文本与任务明显不符 | 尝试其他候选材料文件（`case_files.json`）；都不要时 `status=unable` 并说明 | `unable`；不编造内容 |
+| B. 文件加密/损坏/非论文 | 抽取报错、0 页、文本与任务明显不符 | 尝试其他候选材料文件（`case_files.json`）；`prepare.py` 会递归扫描子目录、支持 DOCX/HTML/TXT/MD/TeX，并把 `case.json` 显式引用的次要材料（附录/补充表）接在正文后；都不要时 `status=unable` 并说明 | `unable`；不编造内容 |
+| B2. 无标题节选/摘要直入 | 输入首段即正文或“Abstract: …”且无标题块 | 已自动按正文/摘要处理，不再误判为出版元数据；仍请核对 `source_numbered.md` | 正常继续 |
 | C. 双栏/跨页/跨栏错位 | `source_numbered.md` 段落明显拼接错误、跨页接续被切开或标题混入正文 | 检查 `segmentation_report.json` 的 `cross_page_or_column_merges` 与 `figure_labels_marked`；必要时用 `scope.py` 规避问题块或手工修正 `segments.jsonl` 的 `source`（保留 `id` 稳定）并在 `change_log.jsonl` 记录 | 修正后继续；无法修正段写入 `uncertainty` |
 | D. 图内文字/矢量图标签混入正文 | 出现大量 `[CLS]`、`T ’`、单字母碎片被当作标题 | 本流水线已用“图注上方短块 → `figure_label` 保留原文”处理；若仍有残留，可手工把这些段 `translatable` 改为 `false` 并在 `change_log` 记录 | 保留原文，计入 `unreported` |
 | E. 公式/表格为图片或 PDF 抽取丢失 | 页面文字突然缺失、公式只剩编号、`low_text_pages` 命中 | 用 `pdf-render-tool`/OCR 或视觉检查该页；能恢复的写入 raw 文本重跑；无法恢复的在正文用 `〔原文不清: …〕` 标注并记 `uncertainty(type=ocr)` | `partial`（若影响关键内容） |
@@ -221,7 +239,7 @@ python3 $SKILL/scripts/finalize.py --case /input/case.json --work $W --out $OUT
 
 ## 9. 版本与限制
 
-- 版本：`paper-translation-evidence v1.0.0`（脚本与文档同版本号，见 `result.json.skill.version`）。
+- 版本：`paper-translation-evidence v1.1.0`（脚本与文档同版本号，见 `result.json.skill.version`）。v1.1 新增：句级对齐与漏句门禁、公式等价归一化、术语禁用子串误报修复、output_contract 多形态解析、DOCX/HTML/多材料支持、内嵌术语表自动种子、notes 覆盖与自动依据、修复队列 `auto_patch_preview`、错误注入基准与消融。
 - 机器核验是确定性启发式（可复算），不等于语义等价的最终判定：语义、指代、领域精度与线索词误报/漏报仍需人工复核；存疑项已单列，不得把“Gate PASS”当作“无需人工校对”的保证。
 - PDF 版式复杂（多栏侧栏、跨页表格、图内公式）时抽取可能丢失结构；相关影响会记录在 `limitations` 与 `unreported_or_unavailable`。
 
@@ -232,3 +250,4 @@ python3 $SKILL/scripts/finalize.py --case /input/case.json --work $W --out $OUT
 - 算法、公式与阈值：`references/PROTOCOL.md`
 - 不同案例的适配步骤：`references/CASE_ADAPTATION.md`
 - 复现命令与示例：`examples/demo_commands.md`、`README.md`
+- 基准与消融实测：`references/BENCHMARKS.md`、`tests/benchmark_report.md`

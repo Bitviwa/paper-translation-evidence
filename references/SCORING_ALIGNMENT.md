@@ -7,64 +7,58 @@
 | 维度（分值） | 评分点 | 对应产物 / 机制 | 复核方式 |
 |---|---|---|---|
 | 实际效果（40） | 任务完成度 15 | 全流程：`prepare → glossary → plan → 译文 → finalize`；固定案例按 task.md 输出双语/结果；`result.json.outputs` 列出全部产物 | 在 `/app/output` 检查 `bilingual.md/html/tsv`、`result.json`；对比 `coverage.rate` |
-| | 结果正确性 15 | 锁定术语强制逐字使用（`glossary.py lock/check`）；数字/引用/交叉引用/公式多重集比对；否定/限定/因果线索复核；译者规则明确禁止改写/强化/摘要 | `qa_report.json` 各 retention 指标；`fix_queue.jsonl` 逐段修复依据；`evidence.translation_basis` 译法依据 |
-| | 结果完整性 5 | 段类型矩阵覆盖标题/摘要/正文/小节标题/图注/表注/表格文本/公式/参考文献/署名；`coverage.rate=1` 才可 `success`；`unreported_or_unavailable` 列明按约定保留原文的类别与数量 | `segmentation_report.json.counts_by_type`、`result.json.counts` |
-| | 结果可核验性 5 | 稳定段号 `Sxxx` + 定位 `p.X · §节 · ¶n`；`source_sha1`/`translation_sha1`；`manifest.json` SHA-256；`evidence` 自动带 locator/quote/术语定位 | 抽查 `bilingual.tsv` 定位列与 `result.json.evidence`；重跑脚本复算指标 |
-| 使用增益（25） | 质量增益 15 | 同篇同术语口径下，基础直译 vs 本 Skill 流程的对照（见 §2）：术语一致率 80.6%→100%，blockers 7→0；术语/引用/公式/否定限定均有确定性检查 | `examples/demo_comparison.md` 与复算命令 |
-| | 效率增益 5 | 一条命令 prepare（抽取+分段+候选）；一条命令 finalize（合并+3 类检查+渲染+result+合同校验，本机 0.41 秒/9 段示例）；批次包自包含（术语+前文锚点+规则），无需每批重读全文；`fix_001.jsonl` 只重译问题段 | 计时可复现；批次包大小 ~10KB/650 词；`merge_batches.py` 可每 3–4 批增量查缺 |
-| | 增益可验证性 5 | 所有指标由 `verify.py/glossary.py` 从输入文件复算，无人工打分；基线/流程同一术语表同一检查器；对照文件给出逐项数值与命令 | `examples/demo_comparison.md`、`work_baseline/` 复算步骤 |
-| 创新增益（15） | 新增能力 5 | ① 术语表锁定版本化 + 全篇逐段回填检查（禁用变体/允许变体/大小写/复数）；② 图注上方矢量图标签自动隔离为 `figure_label`，避免图内文字污染译文；③ 列感知 PDF 抽取 + 跨页/跨栏段落自动接续（带 flags 记录）；④ 章节/段落范围裁剪与覆盖率联动；⑤ 修订覆盖层 `fix_XXX.jsonl` 自动进 `change_log` | `scripts/` 对应实现；`segmentation_report.cross_page_or_column_merges/figure_labels_marked`；`result.json.change_log` |
-| | 方法改进 5 | “先锁定后翻译、再机器核验、再定点回修”的闭环；每批任务包注入本批命中术语 + 前文锚点；核验按严重级区分阻塞项与复核提示；合同字段通过 `result_extra.json` 解耦适配不同案例 | `references/PROTOCOL.md`、`references/CASE_ADAPTATION.md`、`qa_summary.md` |
-| | 创新证据 5 | 基线 vs Skill 对照（术语一致率/阻塞项）；反例单元测试：术语违规、数字缺失、引用缺失、公式改写、漏译、整段未译、推测语气丢失、重复文本均被检出（见 §3）；16 页 BERT 论文实测分段/规划（不提交正式译文，仅作能力测试） | §2/§3 与方法文档；可本地复现 |
-| 可靠体验（10） | 调用与易用性 3 | `SKILL.md` 含合法 YAML frontmatter、触发词、边界、逐命令流程；`examples/demo_commands.md` 可完整跑通；`README.md` 面向人类；`prepare/finalize` 一键化 | 从 `SKILL.md` 第 4 节照做可复现示例 |
-| | 运行稳定性 4 | 纯标准库 + 编码/换行统一（UTF-8/LF）；抽取四后端回退；JSONL 容错（BOM/代码围栏/数组/别名）；重复运行幂等（确定性分段、锁定版本哈希、覆盖层顺序确定）；缺译/空译不崩溃而是报告 | 反例测试与多轮 finalize；`merge_report.json` |
-| | 异常处理 3 | `SKILL.md §5` 12 类异常表：无文字层/OCR、损坏文件、双栏错位、图标签、公式图、残缺混杂、范围裁剪、已有译文、术语冲突、非中英语言对、预算耗尽、超短输入；状态四值 + `unable/partial` 诚实降级 + `human_takeover` 定位 | 异常分支实现：`extract_pdf.py` 退出码 2、`prepare_status.json`、`scope.py`、`import_translation.py`、`build_result.py` 状态机 |
-| 生态贡献（10） | 文档完整性 3 | `SKILL.md` + `README.md` + `references/` 四份（规则/契约/协议/适配）+ `SUBMISSION.md`；写清依赖、输入要求、术语表格式、段号/对齐约定、未译标注规则、限制与维护 | 文件清单见 `README.md` |
-| | 资源可复用性 4 | 14 个脚本（含公共库）可在新学科文献直接复用（只换术语表）；`assets/glossary_seed.csv` 种子、`cue_lexicon.json` 词表、`templates/` 模板；`verify.py` 可独立作为任意译文质量门；换语言对参数化；`SCORING_ALIGNMENT.md` 可作验收集 | 复制 `submission/` 到 `/skills/weekly-skill` 即可在任意 `/input` 运行；`examples/demo_commands.md` |
-| | 分享推广价值 3 | 最小调用示例（标注“示例”）、基线对照、反例测试、HTML 对照页（可离线打开/打印/筛选）；方法不依赖特定模型或私有 API；`README.md` 提供分享与二次开发说明 | `examples/`、`bilingual.html` |
+| | 结果正确性 15 | 锁定术语强制逐字使用（`glossary.py lock/check`，禁用变体遮蔽后匹配避免子串误报）；数字/引用/交叉引用/公式多重集比对（公式等价归一化）；句级对齐空句/数量不符/整句未译拦截；否定/限定/因果线索复核；译者规则明确禁止改写/强化/摘要 | `qa_report.json` 各 retention 与 `sentence_alignment`/`notes_coverage`；`fix_queue.jsonl` 逐段修复依据与 `auto_patch_preview`；`evidence.translation_basis` 逐段译法依据+句对 |
+| | 结果完整性 5 | 段类型矩阵覆盖标题/摘要/正文/小节标题/图注/表注/表格文本（网格表格矩阵重建）/公式/脚注/参考文献/署名；逐句覆盖（多句段必须等长 `sentences`，空句 critical）；`coverage.rate=1` 且 Gate PASS 才可 `success`；`unreported_or_unavailable` 列明保留原文类别 | `segmentation_report.json.counts_by_type`、`result.json.counts`、`qa_report.metrics.sentence_alignment` |
+| | 结果可核验性 5 | 稳定段号 `Sxxx` + 定位 `p.X · §节 · ¶n` + 句级对齐；`source_sha1`/`translation_sha1`；`manifest.json` SHA-256；`evidence` 逐段带 locator/quote/notes/`sentence_pairs`（notes 缺失仍有基础依据） | 抽查 `bilingual.tsv`/`bilingual.md` 句对照与 `result.json.evidence`；重跑脚本复算指标 |
+| 使用增益（25） | 质量增益 15 | 两篇论文节选同术语口径对照（见 §2）：BERT 节选术语 80.6%→100%、blockers 7→0、句对齐 0/6→6/6、notes 0/9→9/9；Attention 节选 75.0%→100%、blockers 5→0；错误注入 14/14 召回、等价公式 0 误报 | `examples/demo_comparison.md`、`references/BENCHMARKS.md`、`tests/benchmark.py` |
+| | 效率增益 5 | 一条命令 prepare（递归材料/多材料+抽取+分段+句切分+候选）；一条命令 finalize（合并+术语/译文核验+渲染+result+合同校验，本机 1.3 秒/9 段示例）；批次包自包含（术语+前文锚点+规则+源句切分），无需每批重读全文；`fix_001.jsonl` 只重译问题段，禁用术语带替换预览 | 计时可复现；`plan_batches` 预算估算 `estimated_requests`；`merge_batches.py` 可增量查缺 |
+| | 增益可验证性 5 | 所有指标由 `verify.py/glossary.py` 从输入文件复算，无人工打分；基线/流程同一术语表同一检查器；`tests/benchmark.py` 一键复算错误召回与消融；对照文件给出逐项数值与命令 | `examples/demo_comparison.md`、`references/BENCHMARKS.md`、`tests/benchmark_report.md` |
+| 创新增益（15） | 新增能力 5 | ① 句级双语对齐与漏句门禁（`sentences` 等长校验 + 空句 critical + 整句留英文 high + 句对渲染/证据）；② 术语表锁定版本化 + 全篇回填（遮蔽后禁用匹配修复子串误报）+ `auto_patch_preview`；③ 公式语义等价归一化（`x_{i}≡x_i` 等不再误杀）；④ 网格表格矩阵重建与表格块保留、图标签隔离、跨页/跨栏接续；⑤ `output_contract` 8 形态解析、DOCX/HTML/多材料、内嵌术语表种子、无标题节选处理；⑥ 修订覆盖层进 `change_log` | `scripts/` 实现；`tests/benchmark_report.md`；`result.json.change_log`；`references/BENCHMARKS.md` |
+| | 方法改进 5 | “先锁定后翻译、再机器核验、再定点回修”的闭环；每批任务包注入本批命中术语 + 前文锚点 + 源句切分；核验按严重级区分阻塞项与复核提示；`--disable-checks` 支持消融量化各机制；合同字段通过 `result_extra.json` 解耦 | `references/PROTOCOL.md`、`references/CASE_ADAPTATION.md`、`qa_summary.md` |
+| | 创新证据 5 | 两个案例同口径对照；**14/14 错误注入召回、0 误报、9 检查族消融全部 100%→0%**；BERT/Attention 两篇 15–16 页双栏论文分段结构实测（见 §3/§4 与 `references/BENCHMARKS.md`） | `tests/benchmark.py` 一键复算；§2–§4 |
+| 可靠体验（10） | 调用与易用性 3 | `SKILL.md` 顶部新增“最短路径”摘要、合法 YAML frontmatter、触发词、边界、逐命令流程；`examples/demo_commands.md` 可完整跑通；`README.md` 面向人类；`prepare/finalize` 一键化 | 从 `SKILL.md` 最短路径照做可复现示例 |
+| | 运行稳定性 4 | 纯标准库 + 编码/换行统一；抽取四后端回退 + DOCX/HTML/多材料；JSONL 容错（BOM/围栏/数组/别名/`sentences`）；`--request-budget` 自动限制批数；重复运行幂等；缺译/空译不崩溃而是报告 | `tests/benchmark.py`、多轮 finalize、`merge_report.json` |
+| | 异常处理 3 | `SKILL.md §5` 异常表（含新增“无标题节选/摘要直入”）：无文字层/OCR、损坏文件、双栏错位、图标签、公式图、残缺混杂、范围裁剪、已有译文、术语冲突、非中英语言对、预算耗尽、超短输入、无标题节选；状态四值 + `unable/partial` 诚实降级 + `human_takeover` | 异常分支实现：`extract_pdf.py` 退出码 2、`prepare_status.json`、`scope.py`、`import_translation.py`、`build_result.py` 状态机；本地实测无标题节选/DOCX/嵌套材料 |
+| 生态贡献（10） | 文档完整性 3 | `SKILL.md` + `README.md` + `references/` 五份（规则/契约/协议/适配/基准）+ `SUBMISSION.md` + `CHANGELOG.md` + `LICENSE`；写清依赖、输入要求、术语表格式、段号/句级对齐约定、未译标注规则、限制与维护 | 文件清单见 `README.md` |
+| | 资源可复用性 4 | 14 个脚本（含公共库）可在新学科文献直接复用（只换术语表）；`assets/` 种子与线索词表、`templates/` 模板、`tests/benchmark.py` 回归基准；`verify.py` 可独立作为任意译文质量门；换语言对参数化；`SCORING_ALIGNMENT.md` 可作验收集 | 复制 `submission/` 到 `/skills/weekly-skill` 即可在任意 `/input` 运行；`examples/demo_commands.md` |
+| | 分享推广价值 3 | 最小调用示例（标注“示例”，含句级对齐示例译文）、两案例基线对照、错误注入/消融基准、可复算报告、HTML 句级对照页（离线/打印/筛选）；方法不依赖特定模型或私有 API；`LICENSE`（MIT）与 `CHANGELOG.md` | `examples/`、`bilingual.html`、`tests/`、`references/BENCHMARKS.md` |
 | GitHub 公开链接（+5） | 链接有效 | 已提供公开仓库 **https://github.com/Bitviwa/paper-translation-evidence**（提交根目录 `GITHUB_URL.txt` 第一行写仓库链接、第二行写 `SKILL.md`）；仓库含全部提交文件，已用未登录访问核验可打开并看到作品 | 直接访问仓库首页与 `SKILL.md` / `SUBMISSION.md` |
 
-## 2. 对照自测（示例节选，非正式案例）
+## 2. 对照自测（两篇公开论文节选，非正式案例）
 
-- 输入：`examples/demo_input.txt`（BERT 摘要 + 第 1 节前 4 段；公开论文 arXiv:1810.04805 节选，约 598 词；9 个可译段）。
-- 术语口径：`examples/demo_glossary.csv`（15 条，版本 `g1-21850d40`），两种条件使用**同一术语表**评分。
-- 条件 A（单次直译基线）：一次成稿的流畅学术中文，不注入锁定术语表、不做机器核验与回修。
-- 条件 B（本 Skill 流程）：锁表 → 批次包 → 译文 → `finalize` 机器核验（`coverage/glossary/numbers/citations/crossrefs/formulas/cues/length`）→ Gate 校验。
-- 复算命令（在 `work_baseline/` 与 `work_demo/` 上）：
-  `python scripts/glossary.py check --segments … --glossary … --translations … --out …` 与 `python scripts/verify.py --segments … --translations … --glossary … --out-dir …`。
+两种条件使用同一术语表、同一检查器（`glossary.py check` + `verify.py`）复算；基线为不注入锁定术语、无 `sentences`/`notes`、不做核验回修的一次成稿。
 
-| 指标 | 基线直译 | 本 Skill 流程 | 变化 |
-|---|---|---|---|
-| 段落覆盖 | 9/9 (100%) | 9/9 (100%) | 持平（示例较短且基线完整翻译） |
-| 术语一致率（段-术语对） | 29/36 = **80.6%** | 36/36 = **100%** | **+19.4 个百分点** |
-| 术语相关阻塞项（critical/high） | 7（禁用译名 4、术语未译 3：`representation→表征`、`token` 保留英文） | 0 | −7 |
-| 数字/引用/交叉引用/公式保留率 | 100% / 100% / — / — | 100% / 100% / — / — | 持平（短节选未含公式/图表交叉引用；见 §3 反例测试） |
-| 机器核验 Gate | FAIL | **PASS** | 需一轮术语回填才能交付 |
-| 机器总耗时（合并+检查+渲染+result+校验，不含翻译） | — | 约 0.41 秒（本机 Python 3.13） | 规则检查可忽略不计 |
+| 指标 | BERT 节选基线 | BERT 节选+Skill | Attention 节选基线 | Attention 节选+Skill |
+|---|---|---|---|---|
+| 规模 | 598 词 / 9 段 / 6 多句段 | 同左 | 274 词 / 3 段 / 2 多句段 | 同左 |
+| 术语一致率（段-术语对） | 29/36 = **80.6%** | 36/36 = **100%** | 15/20 = **75.0%** | 20/20 = **100%** |
+| 术语阻塞项（high） | 7（禁用 4、缺失 3） | **0** | 5（禁用 5） | **0** |
+| 句级对齐（多句段） | 0/6 | **6/6** | 0/2 | **2/2** |
+| notes 覆盖 | 0/9 | **9/9** | 0/3 | **3/3** |
+| 数字/引用/公式保留率 | 100%/100%/— | 100%/100%/— | 100%/100%/100% | 100%/100%/100% |
+| Gate | FAIL | **PASS** | FAIL | **PASS** |
 
-说明：示例节选较短且均为摘要/引言，基线在数字与引用上未出错；差异集中在术语一致性。换到更长、含公式/图表交叉引用/否定限定的真实论文时，基线类错误由 §3 的核验机制捕获。`examples/demo_comparison.md` 记录同一数据与命令。
+复算：`examples/demo_comparison.md`（BERT，含基线文件）；Attention 节选自测脚本与数据保留在工作区 `experiments/`（非提交内容，仅用于核对报告数字）。详细记录见 `references/BENCHMARKS.md §2`。
 
-## 3. 反例单元测试（合成样例）
+## 3. 错误注入基准与消融（`tests/benchmark.py`）
 
-以 9 段示例译文为底稿人为注入错误，再以合成段落测试公式/引用/交叉引用/否定/限定：
+| 项目 | 实测 |
+|---|---|
+| 干净语料（9 段示例 + 2 合成段） | Gate PASS，0 issues，0 误报 |
+| 语义等价公式 `$x_i$`→`$x_{i}$` | 0 误报（v1.0 曾 critical 误杀） |
+| 14 类单错误注入 | **14/14 检出 = 100%**：term_forbidden、term_missing、number_missing、number_altered、citation_missing、formula_missing、crossref_altered、sentence_missing、sentence_alignment_mismatch、sentence_untranslated、negation_unmarked、hedging_unmarked、notes_missing、segment_untranslated |
+| 消融（`--disable-checks` 逐族关闭） | terms / numbers / citations / crossrefs / formulas / sentence / notes / cues / untranslated 九个检查族，对应召回全部 **100% → 0%** |
+| 级别 | 术语/数字/引用/公式/漏句/未译为 critical/high 阻塞；交叉引用、线索词、notes 缺失为 medium/low 复核提示（仍被检出并进修复队列） |
 
-| 注入/测试 | 期望检出 | 实测结果 |
-|---|---|---|
-| S003 将 `微调` 改为 `精调`、删除一条作者-年份引用 | 术语违规 + 引用缺失 | 检出 `fine-tuned` 术语未命中（`term_missing`）；引用删除导致 `citation_missing` 与对应年份 `number_missing` |
-| S004 删除 `80.5%`、把 `93.2` 改为 `93.1` | 数字缺失 + 多出数字 | 检出 `number_missing: 80.5%, 93.2` 与 `number_extra: 93.1` |
-| S006 将 `词元` 改为禁用译名 `标记`、整段引用删除 | 术语禁用 + 引用/年份缺失 | 检出 `token` 术语违规、`citation_missing`（2015/2018a/2018）、年份 `number_missing` |
-| S008 删除 `可能`、删弱 `只能`、删 `因为` | 语气/限定/因果复核提示 | 检出 `hedging_unmarked`（may）；限定因同段别处出现“局限”被段级线索命中而**未报**（已知局限：段级启发式）；因果线索该段原文无 because 故不适用 |
-| S009 整段不译 | 覆盖缺失（critical） | 检出 `missing_translation`，Gate FAIL |
-| 合成句：`Fig. 2`、`Table 1`、`Eq. (3)`、`[12]`、`[1–3]`、`$E = mc^2$`、`not`、`may`、`(Smith et al., 2020)` | 引用/公式/否定/推测/未翻译 | 译文去掉公式定界符、`[1–3]`、`(Smith et al., 2020)`、`not`/`may` 后：检出 `formula_missing_or_altered`（critical）、`citation_missing`（cite:1/2/3、citey:2020）、`number_missing`（2020）、`negation_unmarked`、`hedging_unmarked`、`likely_untranslated`；`number_extra`（公式定界符丢失后 `mc^2` 的 2 被当普通数字） |
-| 合成整段未翻译（保留英文长句） | 疑似未翻译（high） | 检出 `likely_untranslated`（功能词 10/21，48%） |
+逐项表见 `tests/benchmark_report.md`；复跑约 15 秒：`python3 tests/benchmark.py --out-dir /tmp/pt_bench`。
 
-反例说明核验器对“硬错误”（术语、数字、引用、公式、漏译）为阻塞级，对语义/语气类为复核提示级；段级线索词启发式有漏报/误报可能，文档与 `result.json.limitations` 已声明，并保留人工复核入口。
+另做人工反例验证（v1.0 已发现并记录）：段级线索检查可能被同段别处同字词误命中而漏报（已知启发式边界）；整句漏译在 v1.0 会通过 Gate（长度比 1.30 仍过阈值），v1.1 由 `sentence_missing`/`sentence_alignment_mismatch` 拦截。
 
-## 4. 规模与稳定性实测（非正式译文）
+## 4. 规模、结构与异常样本实测（非正式译文）
 
-- 16 页双栏公开论文（BERT，arXiv:1810.04805v2，仅本地测试，不提交其中译文）：`extract_pdf.py` 抽取 64,391 字符、无低文字页；`segment.py` 得 420 段（可译 250 段、约 8,758 词；`figure_label` 107、`reference` 60、`caption` 13、`table` 17、`equation` 1、`heading` 25、跨页/跨栏接续 36 处）；`plan_batches.py --max-words 650 --max-batches 28` 规划 14 批（567–650 词/批，任务包 10–11KB/批），远低于 28 批上限与 64 次请求预算。
-- 同一论文上的图区清理：图 1/图 2 的矢量标签由 40+ 个碎片统一标为 `figure_label` 并排除出翻译与章节追踪；图注跨块续行合并为完整图注；`2.3`/`3 BERT`/`3.2` 等章节标题正确识别。
-- 纯文本/Markdown 输入路径、JSONL 容错、修订覆盖（`fix_001.jsonl` → `change_log` 记录旧/新文件与内容变更）、`bilingual.md` 回读（9/9 段译文逐字一致）均已实测通过。
+- BERT（16 页双栏 PDF）：64,381 字符；390 段（可译 231 段 / 8,709 词；figure_label 94、reference 55、heading 19、caption 13、table 10、equation 1；跨页/跨栏接续 48）。
+- Attention（15 页双栏 PDF）：39,440 字符；171 段（可译 112 段 / 4,948 词；heading 23、caption 7、table 6、equation 5、footnote 1；剔除重复页眉页脚 14；接续 39）。
+- 兼容性：无标题节选、DOCX、HTML、嵌套子目录材料、`case.json` 收录的次要材料追加、内嵌术语表种子、`bilingual.md` 回读 9/9、修订覆盖 `change_log`、JSONL 容错均已实测通过。
 
 ## 5. 诚实声明
 

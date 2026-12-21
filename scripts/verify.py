@@ -30,11 +30,13 @@ from pipeline_lib import (  # noqa: E402
     ensure_dir,
     excerpt,
     load_segments,
+    normalize_math_span,
     normalize_ws,
     read_json,
     read_jsonl,
     setup_stdio,
     shorten,
+    split_sentences,
     word_count,
     write_json,
     write_jsonl,
@@ -105,7 +107,12 @@ def math_spans(text: str):
             inner = "\\begin{%s}%s\\end{%s}" % (g["env"], g["envbody"], g["env"])
         else:
             inner = g.get("sis") or ""
-        norm = re.sub(r"\s+", "", inner).replace("\u2212", "-")
+        if g.get("dd") is not None:
+            norm = "$$" + normalize_math_span(g["dd"]) + "$$"
+        elif g.get("envbody") is not None:
+            norm = "\\begin{%s}%s\\end{%s}" % (g["env"], normalize_math_span(g["envbody"]), g["env"])
+        else:
+            norm = normalize_math_span(inner)
         spans.append(norm)
         ranges.append((m.start(), m.end()))
     return spans, ranges
@@ -292,7 +299,11 @@ def main(argv=None):
     ap.add_argument("--target-lang", default="zh")
     ap.add_argument("--lexicon", default=str(DEFAULT_LEXICON))
     ap.add_argument("--max-summary-rows", type=int, default=50)
+    ap.add_argument("--disable-checks", default="", help="Comma-separated check families to skip (ablation): numbers,citations,crossrefs,formulas,cues,sentence,notes,terms,untranslated,length")
     args = ap.parse_args(argv)
+    disabled = {x.strip().lower() for x in (args.disable_checks or "").split(",") if x.strip()}
+    def _on(name):
+        return name not in disabled
 
     work = Path(args.work) if args.work else Path(".")
     seg_path = Path(args.segments) if args.segments else work / "segments.jsonl"
@@ -311,8 +322,13 @@ def main(argv=None):
         sid = r["id"]
         if sid in rec_map:
             duplicate_ids.append(sid)
+        raw_sents = r.get("sentences")
+        norm_sents = []
+        if isinstance(raw_sents, (list, tuple)):
+            norm_sents = [str(x).strip() if x is not None else "" for x in raw_sents]
         rec_map[sid] = {
             "translation": str(r.get("translation", "") or ""),
+            "sentences": norm_sents,
             "notes": str(r.get("notes", "") or ""),
             "uncertainty": r.get("uncertainty") or [],
             "source_file": r.get("source_file", ""),
@@ -379,6 +395,8 @@ def main(argv=None):
     cite_stats = {"pairs_checked": 0, "pairs_failed": 0, "tokens_source": 0, "tokens_missing": 0}
     xref_stats = {"pairs_checked": 0, "pairs_failed": 0, "tokens_source": 0, "tokens_missing": 0}
     math_stats = {"pairs_checked": 0, "pairs_failed": 0, "spans_source": 0, "spans_missing": 0}
+    sent_stats = {"multi_sentence_segments": 0, "with_sentence_array": 0, "aligned_segments": 0,
+                  "mismatch_segments": 0, "omitted_sentences": 0, "notes_missing": 0, "notes_present": 0}
     cue_stats = {g: {"segments_with_cue": 0, "preserved": 0} for g in cue_compiled}
     untranslated_segments = []
     ratio_values = []
@@ -423,8 +441,8 @@ def main(argv=None):
             continue
 
         # --- numbers ---
-        s_nums = extract_numbers(src)
-        t_nums = extract_numbers(tr)
+        s_nums = extract_numbers(src) if _on("numbers") else []
+        t_nums = extract_numbers(tr) if _on("numbers") else []
         if s_nums:
             number_stats["pairs_checked"] += 1
             number_stats["tokens_source"] += len(s_nums)
@@ -452,8 +470,8 @@ def main(argv=None):
                 )
 
         # --- citations ---
-        s_cites = extract_citations(src)
-        t_cites = extract_citations(tr)
+        s_cites = extract_citations(src) if _on("citations") else []
+        t_cites = extract_citations(tr) if _on("citations") else []
         if s_cites:
             cite_stats["pairs_checked"] += 1
             cite_stats["tokens_source"] += len(s_cites)
@@ -470,8 +488,8 @@ def main(argv=None):
                 )
 
         # --- cross references ---
-        s_x = extract_crossrefs(src)
-        t_x = extract_crossrefs(tr)
+        s_x = extract_crossrefs(src) if _on("crossrefs") else []
+        t_x = extract_crossrefs(tr) if _on("crossrefs") else []
         if s_x:
             xref_stats["pairs_checked"] += 1
             xref_stats["tokens_source"] += len(s_x)
@@ -488,8 +506,8 @@ def main(argv=None):
                 )
 
         # --- formulas ---
-        s_math, _ = math_spans(src)
-        t_math, _ = math_spans(tr)
+        s_math, _ = math_spans(src) if _on("formulas") else ([], [])
+        t_math, _ = math_spans(tr) if _on("formulas") else ([], [])
         if s_math:
             math_stats["pairs_checked"] += 1
             math_stats["spans_source"] += len(s_math)
@@ -505,8 +523,87 @@ def main(argv=None):
                     {"missing_formulas": missing_m[:6]},
                 )
 
+        # --- notes requirement (auditability) ---
+        if rec is not None and _on("notes"):
+            if rec.get("notes", "").strip():
+                sent_stats["notes_present"] += 1
+            else:
+                sent_stats["notes_missing"] += 1
+                add_issue(
+                    "notes_missing", "low", seg,
+                    "本段未填写 notes 译法依据（术语/指代/限定/保留项说明）",
+                    "在译文记录补写 notes（至少 1 条：用到的锁定术语、处理的关键句式或保留的引用/公式/数字）；result.json 已自动附带基础依据",
+                    {"locator": seg["locator"]},
+                )
+
+        # --- sentence-level alignment & omission check ---
+        src_sents = seg.get("sentences") or []
+        if _on("sentence") and len(src_sents) >= 2 and seg.get("type") not in ("equation", "table", "figure_label"):
+            sent_stats["multi_sentence_segments"] += 1
+            tr_sents = rec.get("sentences") or [] if rec else []
+            aligned = False
+            if tr_sents:
+                sent_stats["with_sentence_array"] += 1
+                if len(tr_sents) != len(src_sents):
+                    sent_stats["mismatch_segments"] += 1
+                    add_issue(
+                        "sentence_alignment_mismatch", "high", seg,
+                        f"句级对齐数量不一致：源文 {len(src_sents)} 句，译文 sentences {len(tr_sents)} 条",
+                        "按任务包的源句切分修正 sentences：长度与顺序必须与源句一一对应，不得合并/拆分/漏句；整段 translation 为各句按序拼接",
+                        {"source_sentence_count": len(src_sents), "translation_sentence_count": len(tr_sents),
+                         "source_sentences": [excerpt(x, "", 90) for x in src_sents[:12]],
+                         "translation_sentences": [excerpt(x, "", 90) for x in tr_sents[:12]]},
+                    )
+                else:
+                    aligned = True
+                    empty_idx = [i + 1 for i, x in enumerate(tr_sents) if not str(x).strip()]
+                    if empty_idx:
+                        sent_stats["omitted_sentences"] += len(empty_idx)
+                        aligned = False
+                        add_issue(
+                            "sentence_missing", "critical", seg,
+                            f"以下源句无对应译文（空句）: 第 {', '.join(map(str, empty_idx))} 句",
+                            "补齐这些句子的译文，保持 sentences 索引与源句一致",
+                            {"empty_sentence_indexes": empty_idx,
+                             "source_sentences": {str(i): excerpt(src_sents[i - 1], "", 110) for i in empty_idx[:8]}},
+                        )
+                    else:
+                        # a translated sentence that is simply a verbatim copy of the English source
+                        def _sent_is_untranslated(x):
+                            if not target_is_zh or not str(x).strip():
+                                return False
+                            cjk = len(CJK_RE.findall(x))
+                            en_words = re.findall(r"[A-Za-z][A-Za-z'\-]*", strip_math(x))
+                            if cjk <= 2 and len(en_words) >= 5:
+                                return True
+                            return extract_untranslated_flags(x)[2] >= 0.20 and len(x.split()) >= 6
+                        copied = [i + 1 for i, (a, b) in enumerate(zip(src_sents, tr_sents)) if _sent_is_untranslated(b)]
+                        if copied:
+                            sent_stats["omitted_sentences"] += len(copied)
+                            aligned = False
+                            add_issue(
+                                "sentence_untranslated", "high", seg,
+                                f"第 {', '.join(map(str, copied))} 句译文疑似仍为英文原文（未翻译）",
+                                "逐句翻译这些句子，不要保留英文原句",
+                                {"sentence_indexes": copied,
+                                 "translation_sentences": {str(i): excerpt(tr_sents[i - 1], "", 100) for i in copied[:6]}},
+                            )
+                if aligned:
+                    sent_stats["aligned_segments"] += 1
+            else:
+                # no explicit array: heuristic review prompt only (do not block on Chinese punctuation style)
+                zh_sents = split_sentences(tr, args.target_lang)
+                if len(zh_sents) < len(src_sents) - 1:
+                    add_issue(
+                        "sentence_alignment_missing", "medium", seg,
+                        f"源文 {len(src_sents)} 句，译文仅切出 {len(zh_sents)} 句且未提供 sentences 数组，可能合并/漏译句子",
+                        "按任务包源句切分提供 sentences 数组（长度=源句数，逐句对应）",
+                        {"source_sentence_count": len(src_sents), "zh_sentence_count": len(zh_sents),
+                         "source_sentences": [excerpt(x, "", 90) for x in src_sents[:10]]},
+                    )
+
         # --- cues: negation / hedging / causal / contrast / restriction ---
-        src_groups = cue_groups_in_source(src, cue_compiled)
+        src_groups = cue_groups_in_source(src, cue_compiled) if _on("cues") else []
         for group in src_groups:
             spec = cue_compiled[group]
             cue_stats[group]["segments_with_cue"] += 1
@@ -537,13 +634,16 @@ def main(argv=None):
                 )
 
         # --- untranslated residue / length ratio ---
-        if target_is_zh:
+        if target_is_zh and _on("untranslated"):
             func_n, word_n, func_ratio = extract_untranslated_flags(tr)
-            if func_n >= 4 and func_ratio >= 0.12:
+            no_cjk = len(CJK_RE.findall(strip_math(tr))) == 0
+            latin_tokens = re.findall(r"[A-Za-z][A-Za-z'\-]+", strip_math(tr))
+            meaningful = [w for w in latin_tokens if not (w.isupper() and len(w) >= 2) and len(w) >= 3]
+            if (func_n >= 4 and func_ratio >= 0.12) or (no_cjk and meaningful and len(normalize_ws(tr)) >= 6):
                 untranslated_segments.append(sid)
                 add_issue(
                     "likely_untranslated", "high", seg,
-                    f"译文疑似残留未翻译英文（功能词 {func_n}/{word_n}，占比 {func_ratio:.0%}）",
+                    f"译文疑似未翻译/残留英文（无中文且含英文实词: {', '.join(meaningful[:4]) or '—'}；功能词 {func_n}/{word_n}）",
                     "检查本段是否只做了术语替换/保留原文；除专名、公式、引用外应译为中文",
                     {"translation_excerpt": excerpt(tr, "", 90)},
                 )
@@ -552,7 +652,7 @@ def main(argv=None):
                 cjk = len(CJK_RE.findall(tr))
                 ratio = cjk / src_words
                 ratio_values.append(ratio)
-                if ratio < 0.72:
+                if _on("length") and ratio < 0.72:
                     ratio_low.append((sid, round(ratio, 2)))
                     add_issue(
                         "length_ratio_low", "medium", seg,
@@ -560,7 +660,7 @@ def main(argv=None):
                         "对照原文逐句检查是否漏译从句、限定语或图注内容；不要摘要式翻译",
                         {"source_words": src_words, "target_cjk": cjk},
                     )
-                elif ratio > 3.3:
+                elif _on("length") and ratio > 3.3:
                     ratio_high.append((sid, round(ratio, 2)))
                     add_issue(
                         "length_ratio_high", "low", seg,
@@ -588,7 +688,7 @@ def main(argv=None):
 
     # glossary violations -> issues
     term_summary = {"entry_count": 0, "pairs": 0, "compliant": 0, "consistency_rate": None}
-    if gl_check:
+    if gl_check and _on("terms"):
         t = gl_check["totals"]
         term_summary = {
             "version": gl_check.get("glossary_version", ""),
@@ -657,6 +757,16 @@ def main(argv=None):
             "low": ratio_low, "high": ratio_high,
             "median_cjk_per_en_word": round(statistics.median(ratio_values), 3) if ratio_values else None,
         },
+        "sentence_alignment": {
+            **sent_stats,
+            "alignment_rate": rate(sent_stats["aligned_segments"], sent_stats["multi_sentence_segments"]) if sent_stats["multi_sentence_segments"] else 1.0,
+            "array_rate": rate(sent_stats["with_sentence_array"], sent_stats["multi_sentence_segments"]) if sent_stats["multi_sentence_segments"] else 1.0,
+        },
+        "notes_coverage": {
+            "present": sent_stats["notes_present"],
+            "missing": sent_stats["notes_missing"],
+            "rate": rate(sent_stats["notes_present"], sent_stats["notes_present"] + sent_stats["notes_missing"]) if (sent_stats["notes_present"] + sent_stats["notes_missing"]) else 1.0,
+        },
         "uncertainty": {"translator_declared": sum(1 for u in uncertainties if u["origin"] == "translator_declared"),
                         "inline_markers": marker_count},
     }
@@ -693,17 +803,41 @@ def main(argv=None):
         sevs = [i["severity"] for i in iss_list]
         priority = "P0" if ("critical" in sevs or "high" in sevs) else ("P1" if "medium" in sevs else "P2")
         rec = rec_map.get(sid, {})
-        fix_queue.append({
+        current_tr = rec.get("translation", "")
+        # deterministic auto-patch preview for forbidden term variants (review before using)
+        patch_preview = current_tr
+        patch_notes = []
+        for i in iss_list:
+            if i["code"] in ("term_forbidden", "term_mixed_variant"):
+                ev = i.get("evidence") or {}
+                exp = ev.get("expected") or ""
+                hits = ev.get("forbidden_hit") or []
+                if isinstance(hits, str):
+                    hits = [hits]
+                for h in hits:
+                    if exp and h and h in patch_preview and h != exp:
+                        patch_preview = patch_preview.replace(h, exp)
+                        patch_notes.append(f"{h}→{exp}")
+        fq = {
             "priority": priority,
             "segment_id": sid,
             "locator": seg.get("locator", ""),
             "type": seg.get("type", ""),
             "issue_codes": sorted({i["code"] for i in iss_list}),
+            "risk": "blocker" if priority == "P0" else ("review" if priority == "P1" else "low"),
             "hints": [i["fix_hint"] for i in iss_list][:4],
             "messages": [i["message"] for i in iss_list][:6],
             "source": seg.get("source", ""),
-            "current_translation": rec.get("translation", ""),
-        })
+            "current_translation": current_tr,
+        }
+        if patch_notes and patch_preview != current_tr:
+            fq["auto_patch_preview"] = {
+                "translation": patch_preview,
+                "replacements": sorted(set(patch_notes)),
+                "applies_to": "term_forbidden / term_mixed_variant",
+                "caveat": "仅做禁用译名→锁定译名的确定替换；仍需核对数字/引用/句子通顺并重跑 verify",
+            }
+        fix_queue.append(fq)
     fix_queue.sort(key=lambda x: ({"P0": 0, "P1": 1, "P2": 2}[x["priority"]], x["segment_id"]))
     write_jsonl(out_dir / "fix_queue.jsonl", fix_queue)
     write_jsonl(out_dir / "uncertainties.jsonl", uncertainties)
@@ -729,6 +863,10 @@ def main(argv=None):
     for g, st in cues_out.items():
         rr = "n/a" if st["retention_rate"] is None else f"{st['retention_rate'] * 100:.1f}%"
         lines.append(f"| {st['label']}线索保留 | {rr} | 含线索段 {st['segments_with_cue']}，检出 {st['preserved']}（启发式，仅复核提示） |")
+    sa = metrics["sentence_alignment"]
+    lines.append(f"| 句级对齐 | {sa['aligned_segments']}/{sa['multi_sentence_segments']} 多句段对齐 | 提供 sentences 数组 {sa['with_sentence_array']} 段；数量不一致 {sa['mismatch_segments']}；空句/漏句 {sa['omitted_sentences']} |")
+    nc = metrics["notes_coverage"]
+    lines.append(f"| 译法依据(notes) | {nc['present']}/{nc['present'] + nc['missing']} 段 | 缺失 {nc['missing']} 段；result.json 另含自动依据（术语/数字/引用/公式保留清单） |")
     lines.append(f"| 疑似未翻译段 | {len(untranslated_segments)} | {', '.join(untranslated_segments[:10]) or '无'} |")
     lines.append(f"| 长度比中位数 | {metrics['length_ratio']['median_cjk_per_en_word']} | 中文汉字/英文词；偏短 {len(ratio_low)} 段，偏长 {len(ratio_high)} 段 |")
     lines.append(f"| 存疑标注 | {metrics['uncertainty']['translator_declared']} 条译者声明 + {marker_count} 处行内标记 | 详见 uncertainties.jsonl |")
@@ -777,7 +915,7 @@ def main(argv=None):
     write_text(out_dir / "qa_summary.md", "\n".join(lines) + "\n")
 
     print(f"QA gate={'PASS' if gate_pass else 'FAIL'} coverage={metrics['coverage']['translated']}/{metrics['coverage']['required']} blockers={len(blockers)} review_flags={len(review_flags)} issues={len(issues)}")
-    print(f"metrics: numbers={numeric_retention:.3f} citations={citation_retention:.3f} xrefs={xref_retention:.3f} formulas={formula_retention:.3f} untranslated={len(untranslated_segments)}" + (f" term_consistency={term_summary['consistency_rate']:.3f}" if term_summary.get("consistency_rate") is not None else ""))
+    print(f"metrics: numbers={numeric_retention:.3f} citations={citation_retention:.3f} xrefs={xref_retention:.3f} formulas={formula_retention:.3f} untranslated={len(untranslated_segments)} sentences_aligned={sent_stats['aligned_segments']}/{sent_stats['multi_sentence_segments']} notes={sent_stats['notes_present']}/{sent_stats['notes_present']+sent_stats['notes_missing']}" + (f" term_consistency={term_summary['consistency_rate']:.3f}" if term_summary.get("consistency_rate") is not None else ""))
     if blockers:
         codes = Counter(i["code"] for i in blockers)
         print("blockers by code:", ", ".join(f"{k}={v}" for k, v in codes.most_common()))
