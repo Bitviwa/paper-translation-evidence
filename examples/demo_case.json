@@ -1,0 +1,13 @@
+{
+  "case_id": "demo-bert-excerpt",
+  "title": "示例：BERT 摘要与引言节选（非正式案例，仅用于演示接口与流程）",
+  "source_language": "en",
+  "target_language": "zh",
+  "materials": [
+    {"path": "/input/demo_input.txt", "type": "text", "note": "示例节选，实际评测时由平台提供 /input/case.json 与论文原件"}
+  ],
+  "output_contract": {
+    "required": ["case_id", "status", "bilingual_translation", "glossary_terms", "evidence", "uncertainty"]
+  },
+  "note": "示例文件，不是平台正式测试案例，也不含正式评测答案。"
+}

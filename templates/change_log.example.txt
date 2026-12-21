@@ -1,0 +1,1 @@
+{"step":"manual_scope_review","action":"示例：人工核对 task.md 后确认仅翻译 Abstract 与 Section 1，运行 scope.py 并记录原因","evidence":"work/scope.json"}

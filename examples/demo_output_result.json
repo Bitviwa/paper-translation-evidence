@@ -1,0 +1,870 @@
+{
+  "schema": "paper-translation-evidence.result/v1",
+  "skill": {
+    "name": "paper-translation-evidence",
+    "version": "1.0.0"
+  },
+  "case_id": "demo-bert-excerpt",
+  "status": "success",
+  "status_reason": "全部 9 个可译段落已翻译，术语/数字/引用/公式等机器核验通过（Gate PASS）",
+  "language_pair": {
+    "source": "en",
+    "target": "zh-CN"
+  },
+  "summary": "将 demo_input.txt 的 9 个文本段（可译 9 段，约 598 词）译为 zh-CN，输出段号对齐的双语对照稿；已译 9 段，术语一致率 100.0%，数字保留 100.0%，QA Gate PASS。",
+  "outputs": {
+    "bilingual_markdown": "bilingual.md",
+    "bilingual_alignment_tsv": "bilingual.tsv",
+    "bilingual_html_viewer": "bilingual.html",
+    "glossary_with_usage_stats": "glossary_final.csv",
+    "qa_summary": "qa_summary.md",
+    "qa_report": "qa_report.json",
+    "uncertainties_jsonl": "uncertainties.jsonl",
+    "source_segments_jsonl": "source_segments.jsonl"
+  },
+  "counts": {
+    "segments_total": 9,
+    "segments_translatable": 9,
+    "segments_translated": 9,
+    "segments_preserved_verbatim": 0,
+    "segments_missing": 0,
+    "pages": 1,
+    "words_to_translate": 598,
+    "glossary_entries": 15,
+    "out_of_scope_segments": 0
+  },
+  "metrics": {
+    "coverage": {
+      "required": 9,
+      "translated": 9,
+      "missing_ids": [],
+      "empty_ids": [],
+      "rate": 1.0,
+      "total_segments": 9
+    },
+    "terminology": {
+      "version": "g1-21850d40",
+      "entry_count": 15,
+      "pairs": 36,
+      "occurrences": 63,
+      "compliant": 36,
+      "missing": 0,
+      "forbidden": 0,
+      "variant_used": 0,
+      "consistency_rate": 1.0,
+      "terms_with_issues": [],
+      "sample_term_evidence": [
+        {
+          "source_term": "BERT",
+          "translation": "BERT",
+          "segments": 4,
+          "occurrences": 7,
+          "compliant": 4,
+          "missing": 0,
+          "forbidden": 0,
+          "variant_used": 0,
+          "consistency_rate": 1.0,
+          "sample_locators": [
+            "p.1 · title",
+            "p.1 · §Abstract · ¶1",
+            "p.1 · §Abstract · ¶2",
+            "p.1 · §Introduction · ¶4"
+          ],
+          "violations": []
+        },
+        {
+          "source_term": "Pre-training",
+          "translation": "预训练",
+          "segments": 5,
+          "occurrences": 6,
+          "compliant": 5,
+          "missing": 0,
+          "forbidden": 0,
+          "variant_used": 0,
+          "consistency_rate": 1.0,
+          "sample_locators": [
+            "p.1 · title",
+            "p.1 · §Introduction · ¶1",
+            "p.1 · §Introduction · ¶2",
+            "p.1 · §Introduction · ¶3"
+          ],
+          "violations": []
+        },
+        {
+          "source_term": "fine-tuning",
+          "translation": "微调",
+          "segments": 3,
+          "occurrences": 6,
+          "compliant": 3,
+          "missing": 0,
+          "forbidden": 0,
+          "variant_used": 0,
+          "consistency_rate": 1.0,
+          "sample_locators": [
+            "p.1 · §Introduction · ¶2",
+            "p.1 · §Introduction · ¶3",
+            "p.1 · §Introduction · ¶4"
+          ],
+          "violations": []
+        },
+        {
+          "source_term": "fine-tuned",
+          "translation": "微调",
+          "segments": 1,
+          "occurrences": 1,
+          "compliant": 1,
+          "missing": 0,
+          "forbidden": 0,
+          "variant_used": 0,
+          "consistency_rate": 1.0,
+          "sample_locators": [
+            "p.1 · §Abstract · ¶1"
+          ],
+          "violations": []
+        },
+        {
+          "source_term": "masked language model",
+          "translation": "掩码语言模型",
+          "segments": 1,
+          "occurrences": 3,
+          "compliant": 1,
+          "missing": 0,
+          "forbidden": 0,
+          "variant_used": 0,
+          "consistency_rate": 1.0,
+          "sample_locators": [
+            "p.1 · §Introduction · ¶4"
+          ],
+          "violations": []
+        },
+        {
+          "source_term": "MLM",
+          "translation": "MLM",
+          "segments": 1,
+          "occurrences": 2,
+          "compliant": 1,
+          "missing": 0,
+          "forbidden": 0,
+          "variant_used": 0,
+          "consistency_rate": 1.0,
+          "sample_locators": [
+            "p.1 · §Introduction · ¶4"
+          ],
+          "violations": []
+        },
+        {
+          "source_term": "next sentence prediction",
+          "translation": "下一句预测",
+          "segments": 1,
+          "occurrences": 1,
+          "compliant": 1,
+          "missing": 0,
+          "forbidden": 0,
+          "variant_used": 0,
+          "consistency_rate": 1.0,
+          "sample_locators": [
+            "p.1 · §Introduction · ¶4"
+          ],
+          "violations": []
+        },
+        {
+          "source_term": "bidirectional",
+          "translation": "双向",
+          "segments": 3,
+          "occurrences": 5,
+          "compliant": 3,
+          "missing": 0,
+          "forbidden": 0,
+          "variant_used": 0,
+          "consistency_rate": 1.0,
+          "sample_locators": [
+            "p.1 · title",
+            "p.1 · §Abstract · ¶1",
+            "p.1 · §Introduction · ¶4"
+          ],
+          "violations": []
+        },
+        {
+          "source_term": "Transformer",
+          "translation": "Transformer",
+          "segments": 3,
+          "occurrences": 3,
+          "compliant": 3,
+          "missing": 0,
+          "forbidden": 0,
+          "variant_used": 0,
+          "consistency_rate": 1.0,
+          "sample_locators": [
+            "p.1 · §Introduction · ¶2",
+            "p.1 · §Introduction · ¶3",
+            "p.1 · §Introduction · ¶4"
+          ],
+          "violations": []
+        },
+        {
+          "source_term": "representation",
+          "translation": "表示",
+          "segments": 4,
+          "occurrences": 11,
+          "compliant": 4,
+          "missing": 0,
+          "forbidden": 0,
+          "variant_used": 0,
+          "consistency_rate": 1.0,
+          "sample_locators": [
+            "p.1 · §Abstract · ¶1",
+            "p.1 · §Introduction · ¶2",
+            "p.1 · §Introduction · ¶3",
+            "p.1 · §Introduction · ¶4"
+          ],
+          "violations": []
+        },
+        {
+          "source_term": "language model",
+          "translation": "语言模型",
+          "segments": 4,
+          "occurrences": 7,
+          "compliant": 4,
+          "missing": 0,
+          "forbidden": 0,
+          "variant_used": 0,
+          "consistency_rate": 1.0,
+          "sample_locators": [
+            "p.1 · §Introduction · ¶1",
+            "p.1 · §Introduction · ¶2",
+            "p.1 · §Introduction · ¶3",
+            "p.1 · §Introduction · ¶4"
+          ],
+          "violations": []
+        },
+        {
+          "source_term": "downstream",
+          "translation": "下游",
+          "segments": 1,
+          "occurrences": 2,
+          "compliant": 1,
+          "missing": 0,
+          "forbidden": 0,
+          "variant_used": 0,
+          "consistency_rate": 1.0,
+          "sample_locators": [
+            "p.1 · §Introduction · ¶2"
+          ],
+          "violations": []
+        },
+        {
+          "source_term": "GLUE",
+          "translation": "GLUE",
+          "segments": 1,
+          "occurrences": 1,
+          "compliant": 1,
+          "missing": 0,
+          "forbidden": 0,
+          "variant_used": 0,
+          "consistency_rate": 1.0,
+          "sample_locators": [
+            "p.1 · §Abstract · ¶2"
+          ],
+          "violations": []
+        },
+        {
+          "source_term": "feature-based",
+          "translation": "基于特征的",
+          "segments": 1,
+          "occurrences": 2,
+          "compliant": 1,
+          "missing": 0,
+          "forbidden": 0,
+          "variant_used": 0,
+          "consistency_rate": 1.0,
+          "sample_locators": [
+            "p.1 · §Introduction · ¶2"
+          ],
+          "violations": []
+        },
+        {
+          "source_term": "token",
+          "translation": "词元",
+          "segments": 3,
+          "occurrences": 6,
+          "compliant": 3,
+          "missing": 0,
+          "forbidden": 0,
+          "variant_used": 0,
+          "consistency_rate": 1.0,
+          "sample_locators": [
+            "p.1 · §Introduction · ¶1",
+            "p.1 · §Introduction · ¶3",
+            "p.1 · §Introduction · ¶4"
+          ],
+          "violations": []
+        }
+      ]
+    },
+    "numbers": {
+      "pairs_checked": 7,
+      "pairs_failed": 0,
+      "tokens_source": 26,
+      "tokens_missing": 0,
+      "retention_rate": 1.0
+    },
+    "citations": {
+      "pairs_checked": 5,
+      "pairs_failed": 0,
+      "tokens_source": 15,
+      "tokens_missing": 0,
+      "retention_rate": 1.0
+    },
+    "crossrefs": {
+      "pairs_checked": 0,
+      "pairs_failed": 0,
+      "tokens_source": 0,
+      "tokens_missing": 0,
+      "retention_rate": 1.0
+    },
+    "formulas": {
+      "pairs_checked": 0,
+      "pairs_failed": 0,
+      "spans_source": 0,
+      "spans_missing": 0,
+      "retention_rate": 1.0,
+      "equation_segments_preserved": 0
+    },
+    "cues": {
+      "negation": {
+        "label": "否定",
+        "segments_with_cue": 1,
+        "preserved": 1,
+        "retention_rate": 1.0
+      },
+      "hedging": {
+        "label": "推测/限定语气",
+        "segments_with_cue": 1,
+        "preserved": 1,
+        "retention_rate": 1.0
+      },
+      "strengthening": {
+        "label": "强化/断言",
+        "segments_with_cue": 0,
+        "preserved": 0,
+        "retention_rate": null
+      },
+      "causal": {
+        "label": "因果",
+        "segments_with_cue": 1,
+        "preserved": 1,
+        "retention_rate": 1.0
+      },
+      "contrast": {
+        "label": "转折/让步",
+        "segments_with_cue": 0,
+        "preserved": 0,
+        "retention_rate": null
+      },
+      "restriction": {
+        "label": "范围/程度限定",
+        "segments_with_cue": 2,
+        "preserved": 2,
+        "retention_rate": 1.0
+      }
+    },
+    "untranslated": {
+      "flagged_segments": [],
+      "rate": 0.0
+    },
+    "length_ratio": {
+      "segments_checked": 6,
+      "low": [],
+      "high": [],
+      "median_cjk_per_en_word": 1.602
+    },
+    "uncertainty": {
+      "translator_declared": 0,
+      "inline_markers": 0
+    }
+  },
+  "gate": {
+    "pass": true,
+    "blocker_count": 0,
+    "blockers_by_code": {},
+    "review_flag_count": 0,
+    "review_by_code": {},
+    "severity_counts": {},
+    "rule": "PASS 需要：覆盖率=100% 且没有 critical/high 问题；medium/low 为人工复核提示，不阻塞但应尽量处理或在 result.json 说明。"
+  },
+  "evidence": [
+    {
+      "type": "source_extraction",
+      "claim": "原文抽取与页数范围",
+      "file": "demo_input.txt",
+      "extractor": "text",
+      "pages": 1,
+      "total_chars": 4171,
+      "low_text_pages": [],
+      "segmentation_counts": {
+        "title": 1,
+        "heading": 2,
+        "abstract": 2,
+        "paragraph": 4
+      },
+      "removed_headers_footers": 0
+    },
+    {
+      "type": "title",
+      "segment_id": "S001",
+      "locator": "p.1 · title",
+      "quote": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+      "translation_excerpt": "BERT：用于语言理解的深度双向 Transformer 预训练"
+    },
+    {
+      "type": "abstract",
+      "segment_id": "S003",
+      "locator": "p.1 · §Abstract · ¶1",
+      "quote": "We introduce a new language representation model called BERT, which stands for Bidirectional Encoder Representations from Transformers. Unlike recent language representation models (Peters et al., 2018a; Radford et al., 2018), BERT is designed to pre-train deep bidirectional representations from unlabeled text by join…",
+      "translation_excerpt": "我们提出了一种新的语言表示模型 BERT，其名称代表来自 Transformer 的双向编码器表示（Bidirectional Encoder Representations from Transformers）。与近期的语言表示模型（Peters et al., 2018a; Radford et al., 2018）不同，BERT 旨在通过以所有层中的左侧和右侧上下文为联合条件，从无标注文本中预训练深度双向表示。因此，预训练的 BERT 模型只需增加一个额外的输出层即可进行微调，从而为问答和语言推断等广泛任务创建最先进的模型，而无需对特定任务的架构进行实质性修改。"
+    },
+    {
+      "type": "qa_metrics",
+      "claim": "机器核验汇总指标（脚本可复算）",
+      "coverage_rate": 1.0,
+      "missing_ids": [],
+      "term_consistency_rate": 1.0,
+      "number_retention_rate": 1.0,
+      "citation_retention_rate": 1.0,
+      "crossref_retention_rate": 1.0,
+      "formula_retention_rate": 1.0,
+      "untranslated_segments": [],
+      "gate_passed": true,
+      "blockers_by_code": {}
+    },
+    {
+      "type": "terminology",
+      "source_term": "Pre-training",
+      "translation": "预训练",
+      "occurrences": 6,
+      "segments": 5,
+      "compliant_segments": 5,
+      "consistency_rate": 1.0,
+      "sample_locators": [
+        "p.1 · title",
+        "p.1 · §Introduction · ¶1",
+        "p.1 · §Introduction · ¶2"
+      ],
+      "glossary_version": "g1-21850d40"
+    },
+    {
+      "type": "terminology",
+      "source_term": "BERT",
+      "translation": "BERT",
+      "occurrences": 7,
+      "segments": 4,
+      "compliant_segments": 4,
+      "consistency_rate": 1.0,
+      "sample_locators": [
+        "p.1 · title",
+        "p.1 · §Abstract · ¶1",
+        "p.1 · §Abstract · ¶2"
+      ],
+      "glossary_version": "g1-21850d40"
+    },
+    {
+      "type": "terminology",
+      "source_term": "language model",
+      "translation": "语言模型",
+      "occurrences": 7,
+      "segments": 4,
+      "compliant_segments": 4,
+      "consistency_rate": 1.0,
+      "sample_locators": [
+        "p.1 · §Introduction · ¶1",
+        "p.1 · §Introduction · ¶2",
+        "p.1 · §Introduction · ¶3"
+      ],
+      "glossary_version": "g1-21850d40"
+    },
+    {
+      "type": "terminology",
+      "source_term": "representation",
+      "translation": "表示",
+      "occurrences": 11,
+      "segments": 4,
+      "compliant_segments": 4,
+      "consistency_rate": 1.0,
+      "sample_locators": [
+        "p.1 · §Abstract · ¶1",
+        "p.1 · §Introduction · ¶2",
+        "p.1 · §Introduction · ¶3"
+      ],
+      "glossary_version": "g1-21850d40"
+    },
+    {
+      "type": "terminology",
+      "source_term": "Transformer",
+      "translation": "Transformer",
+      "occurrences": 3,
+      "segments": 3,
+      "compliant_segments": 3,
+      "consistency_rate": 1.0,
+      "sample_locators": [
+        "p.1 · §Introduction · ¶2",
+        "p.1 · §Introduction · ¶3",
+        "p.1 · §Introduction · ¶4"
+      ],
+      "glossary_version": "g1-21850d40"
+    },
+    {
+      "type": "terminology",
+      "source_term": "bidirectional",
+      "translation": "双向",
+      "occurrences": 5,
+      "segments": 3,
+      "compliant_segments": 3,
+      "consistency_rate": 1.0,
+      "sample_locators": [
+        "p.1 · title",
+        "p.1 · §Abstract · ¶1",
+        "p.1 · §Introduction · ¶4"
+      ],
+      "glossary_version": "g1-21850d40"
+    },
+    {
+      "type": "terminology",
+      "source_term": "fine-tuning",
+      "translation": "微调",
+      "occurrences": 6,
+      "segments": 3,
+      "compliant_segments": 3,
+      "consistency_rate": 1.0,
+      "sample_locators": [
+        "p.1 · §Introduction · ¶2",
+        "p.1 · §Introduction · ¶3",
+        "p.1 · §Introduction · ¶4"
+      ],
+      "glossary_version": "g1-21850d40"
+    },
+    {
+      "type": "terminology",
+      "source_term": "token",
+      "translation": "词元",
+      "occurrences": 6,
+      "segments": 3,
+      "compliant_segments": 3,
+      "consistency_rate": 1.0,
+      "sample_locators": [
+        "p.1 · §Introduction · ¶1",
+        "p.1 · §Introduction · ¶3",
+        "p.1 · §Introduction · ¶4"
+      ],
+      "glossary_version": "g1-21850d40"
+    },
+    {
+      "type": "terminology",
+      "source_term": "GLUE",
+      "translation": "GLUE",
+      "occurrences": 1,
+      "segments": 1,
+      "compliant_segments": 1,
+      "consistency_rate": 1.0,
+      "sample_locators": [
+        "p.1 · §Abstract · ¶2"
+      ],
+      "glossary_version": "g1-21850d40"
+    },
+    {
+      "type": "terminology",
+      "source_term": "MLM",
+      "translation": "MLM",
+      "occurrences": 2,
+      "segments": 1,
+      "compliant_segments": 1,
+      "consistency_rate": 1.0,
+      "sample_locators": [
+        "p.1 · §Introduction · ¶4"
+      ],
+      "glossary_version": "g1-21850d40"
+    },
+    {
+      "type": "terminology",
+      "source_term": "downstream",
+      "translation": "下游",
+      "occurrences": 2,
+      "segments": 1,
+      "compliant_segments": 1,
+      "consistency_rate": 1.0,
+      "sample_locators": [
+        "p.1 · §Introduction · ¶2"
+      ],
+      "glossary_version": "g1-21850d40"
+    },
+    {
+      "type": "terminology",
+      "source_term": "feature-based",
+      "translation": "基于特征的",
+      "occurrences": 2,
+      "segments": 1,
+      "compliant_segments": 1,
+      "consistency_rate": 1.0,
+      "sample_locators": [
+        "p.1 · §Introduction · ¶2"
+      ],
+      "glossary_version": "g1-21850d40"
+    },
+    {
+      "type": "terminology",
+      "source_term": "fine-tuned",
+      "translation": "微调",
+      "occurrences": 1,
+      "segments": 1,
+      "compliant_segments": 1,
+      "consistency_rate": 1.0,
+      "sample_locators": [
+        "p.1 · §Abstract · ¶1"
+      ],
+      "glossary_version": "g1-21850d40"
+    },
+    {
+      "type": "terminology",
+      "source_term": "masked language model",
+      "translation": "掩码语言模型",
+      "occurrences": 3,
+      "segments": 1,
+      "compliant_segments": 1,
+      "consistency_rate": 1.0,
+      "sample_locators": [
+        "p.1 · §Introduction · ¶4"
+      ],
+      "glossary_version": "g1-21850d40"
+    },
+    {
+      "type": "terminology",
+      "source_term": "next sentence prediction",
+      "translation": "下一句预测",
+      "occurrences": 1,
+      "segments": 1,
+      "compliant_segments": 1,
+      "consistency_rate": 1.0,
+      "sample_locators": [
+        "p.1 · §Introduction · ¶4"
+      ],
+      "glossary_version": "g1-21850d40"
+    },
+    {
+      "type": "translation_basis",
+      "segment_id": "S001",
+      "locator": "p.1 · title",
+      "note": "标题按学术惯例译为名词短语；BERT、Transformer 保留原文，Pre-training→预训练，bidirectional→双向。",
+      "source_excerpt": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding"
+    },
+    {
+      "type": "translation_basis",
+      "segment_id": "S002",
+      "locator": "p.1 · heading · §Abstract",
+      "note": "结构标题 Abstract 译为摘要。",
+      "source_excerpt": "Abstract"
+    },
+    {
+      "type": "translation_basis",
+      "segment_id": "S003",
+      "locator": "p.1 · §Abstract · ¶1",
+      "note": "依据锁定表：representation→表示，bidirectional→双向，fine-tuned→微调的（允许变体）。保留 Unlike 的对比关系（与……不同）与 without 的否定（无需）；两条文献引用原样保留。",
+      "source_excerpt": "We introduce a new language representation model called BERT, which stands for Bidirectional Encoder Representations from Transformers. Unl…"
+    },
+    {
+      "type": "translation_basis",
+      "segment_id": "S004",
+      "locator": "p.1 · §Abstract · ¶2",
+      "note": "全部数值、百分比及版本号 v1.1/v2.0 原样保留；GLUE 为基准名保留原文。",
+      "source_excerpt": "BERT is conceptually simple and empirically powerful. It obtains new state-of-the-art results on eleven natural language processing tasks,…"
+    },
+    {
+      "type": "translation_basis",
+      "segment_id": "S005",
+      "locator": "p.1 · heading · §Introduction",
+      "note": "保留章节编号 1。",
+      "source_excerpt": "1 Introduction"
+    },
+    {
+      "type": "translation_basis",
+      "segment_id": "S006",
+      "locator": "p.1 · §Introduction · ¶1",
+      "note": "token→词元（复数匹配），language model→语言模型；全部作者-年份引用原样保留，未改动年份与作者顺序。",
+      "source_excerpt": "Language model pre-training has been shown to be effective for improving many natural language processing tasks (Dai and Le, 2015; Peters e…"
+    },
+    {
+      "type": "translation_basis",
+      "segment_id": "S007",
+      "locator": "p.1 · §Introduction · ¶2",
+      "note": "feature-based→基于特征的，downstream→下游，fine-tuning→微调，representation→表示；仅→保留 only 限定；嵌套引用保留原年份。",
+      "source_excerpt": "There are two existing strategies for applying pre-trained language representations to downstream tasks: feature-based and fine-tuning. The…"
+    },
+    {
+      "type": "translation_basis",
+      "segment_id": "S008",
+      "locator": "p.1 · §Introduction · ¶3",
+      "note": "保留 only 限定（只能）与 could 的推测语气（可能）；token→词元，Transformer 保留原文；引用 (Vaswani et al., 2017) 原样保留。",
+      "source_excerpt": "We argue that current techniques restrict the power of the pre-trained representations, especially for the fine-tuning approaches. The majo…"
+    },
+    {
+      "type": "translation_basis",
+      "segment_id": "S009",
+      "locator": "p.1 · §Introduction · ¶4",
+      "note": "masked language model→掩码语言模型，next sentence prediction→下一句预测，MLM 保留；保留 only（仅根据上下文）与 Unlike 对比；Cloze task 采用“完形填空任务”，Taylor 1953 引用保留。",
+      "source_excerpt": "In this paper, we improve the fine-tuning based approaches by proposing BERT: Bidirectional Encoder Representations from Transformers. BERT…"
+    }
+  ],
+  "uncertainty": [],
+  "unreported_or_unavailable": [
+    {
+      "item": "segmentation_warning",
+      "detail": "no_layout_blocks: paragraph boundaries rely on whitespace/line heuristics; review segmentation report."
+    }
+  ],
+  "limitations": [
+    "抽取过程依赖 PDF 文字层；双栏/跨页已做列感知与接续合并，但复杂版式（侧栏、脚注、表格合并单元格）仍可能需要人工复核。",
+    "机器核验为确定性启发式检查：数字、引用、交叉引用、公式、术语与线索词可按规则复算；语义等价、指代消解与领域精度仍需人工审阅（存疑项已单列）。",
+    "否定/限定/因果/让步线索检查基于双语线索词表，可能产生漏报或误报，仅作为复核提示，不单独构成结论。",
+    "参考文献、公式段、作者署名与出版信息按约定保留原文；若任务明确要求翻译这些内容，需要按任务说明扩展。",
+    "单次运行受平台请求/时长预算约束；如未覆盖全部段或仍有 blocker，status 标为 partial 并在 uncertainty/human_takeover 中列明。"
+  ],
+  "human_takeover": [],
+  "change_log": [
+    {
+      "step": "extract+segment",
+      "action": "使用 text 抽取 1 页文本，切成 9 段（可译 9 段）",
+      "evidence": "work/segmentation_report.json; merges=0"
+    },
+    {
+      "step": "glossary",
+      "action": "锁定术语表 g1-21850d40（15 条）并在翻译中逐段注入",
+      "evidence": "work/glossary.locked.json; work/glossary_check.json"
+    },
+    {
+      "step": "translate+merge",
+      "action": "合并 1 个批次文件，得到 9 段译文；覆盖/修订记录 0 条",
+      "evidence": "work/merge_report.json; work/translations.jsonl"
+    },
+    {
+      "step": "verify",
+      "action": "机器核验 Gate=PASS；coverage=1.0，blockers=0，review_flags=0",
+      "evidence": "work/qa/qa_report.json; work/qa/qa_summary.md"
+    },
+    {
+      "step": "finalize",
+      "action": "生成 result.json（status=success）与双语 Markdown/TSV/HTML"
+    }
+  ],
+  "files": [
+    {
+      "path": "bilingual.html",
+      "bytes": 28542,
+      "sha256": "76457ad7cabbe13350e68ee30b1ead878a4ff399aa0c7da9e6088d899236dee2"
+    },
+    {
+      "path": "bilingual.md",
+      "bytes": 11015,
+      "sha256": "619479b8bf47a1ec6e09c103364c01e7afa5deaa6eade06732102736d92c62cc"
+    },
+    {
+      "path": "bilingual.tsv",
+      "bytes": 9663,
+      "sha256": "b382d718c9a8ab93e40a02d4f80494e9560fedd44a5a4e7a55d0ae8e193ffb28"
+    },
+    {
+      "path": "glossary_final.csv",
+      "bytes": 1979,
+      "sha256": "282952a8c23a19aed9cba023b75589bcef7f8cd325620ef825d63adc43995d6a"
+    },
+    {
+      "path": "qa_report.json",
+      "bytes": 9887,
+      "sha256": "4f3b422f471089e210c336974c1fd38f5124b63aaf58b9a54ec951def6e42eaf"
+    },
+    {
+      "path": "qa_summary.md",
+      "bytes": 2123,
+      "sha256": "933aecff2442064b0532dbc7a47c0614a5213534fa411a57e6d07cb406ea1d87"
+    },
+    {
+      "path": "source_segments.jsonl",
+      "bytes": 6707,
+      "sha256": "939c8da06782da4c18d71e1e3d49305ee72d55b77ab91a12279ee5d1c758050b"
+    },
+    {
+      "path": "uncertainties.jsonl",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "output_contract_required_fields": [
+    "case_id",
+    "status",
+    "bilingual_translation",
+    "glossary_terms",
+    "evidence",
+    "uncertainty"
+  ],
+  "bilingual_translation": "见 outputs.bilingual_markdown / outputs.bilingual_alignment_tsv / outputs.bilingual_html_viewer（段号 S001–S009 逐段对齐；本文件为示例）",
+  "glossary_terms": [
+    {
+      "source_term": "BERT",
+      "translation": "BERT"
+    },
+    {
+      "source_term": "Pre-training",
+      "translation": "预训练"
+    },
+    {
+      "source_term": "fine-tuning",
+      "translation": "微调"
+    },
+    {
+      "source_term": "fine-tuned",
+      "translation": "微调"
+    },
+    {
+      "source_term": "masked language model",
+      "translation": "掩码语言模型"
+    },
+    {
+      "source_term": "MLM",
+      "translation": "MLM"
+    },
+    {
+      "source_term": "next sentence prediction",
+      "translation": "下一句预测"
+    },
+    {
+      "source_term": "bidirectional",
+      "translation": "双向"
+    },
+    {
+      "source_term": "Transformer",
+      "translation": "Transformer"
+    },
+    {
+      "source_term": "representation",
+      "translation": "表示"
+    },
+    {
+      "source_term": "language model",
+      "translation": "语言模型"
+    },
+    {
+      "source_term": "downstream",
+      "translation": "下游"
+    },
+    {
+      "source_term": "GLUE",
+      "translation": "GLUE"
+    },
+    {
+      "source_term": "feature-based",
+      "translation": "基于特征的"
+    },
+    {
+      "source_term": "token",
+      "translation": "词元"
+    }
+  ],
+  "title": "示例：BERT 摘要与引言节选（非正式案例，仅用于演示接口与流程）"
+}

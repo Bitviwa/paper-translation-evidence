@@ -1,0 +1,93 @@
+{
+  "negation": {
+    "label": "否定",
+    "description": "原文出现否定/排除/缺失线索时，译文应保留否定语义（任一对应线索即可通过，仅供人工复核提示）",
+    "source": [
+      "not", "no", "never", "none", "neither", "nor", "without", "cannot", "can not",
+      "can't", "couldn't", "don't", "doesn't", "didn't", "isn't", "aren't", "wasn't",
+      "weren't", "won't", "wouldn't", "shouldn't", "fail", "fails", "failed", "failing",
+      "failure", "lack", "lacks", "lacked", "lacking", "absent", "absence",
+      "exclude", "excludes", "excluded", "excluding", "except", "unless", "unlikely",
+      "unable", "rather than", "instead of", "free of", "independent of", "neither ... nor",
+      "not only", "no longer", "at no point", "by no means"
+    ],
+    "target": [
+      "不", "没", "无", "未", "否", "缺乏", "缺少", "排除", "除", "除非", "而非",
+      "而不是", "并非", "难以", "无法", "不能", "不会", "没有", "免于", "零", "不存在", "未能", "尚未"
+    ]
+  },
+  "hedging": {
+    "label": "推测/限定语气",
+    "description": "原文使用可能/推测/近似限定词时，译文不应升级为确定结论",
+    "source": [
+      "may", "might", "could", "possibly", "perhaps", "likely", "unlikely", "suggest",
+      "suggests", "suggested", "suggesting", "indicate", "indicates", "indicated",
+      "indicating", "appear", "appears", "appeared", "seem", "seems", "seemed",
+      "potentially", "potential", "probably", "approximately", "roughly", "estimate",
+      "estimates", "estimated", "tend", "tends", "tended", "partially", "partly",
+      "relatively", "somewhat", "often", "sometimes", "generally", "typically",
+      "plausible", "presumably", "arguably", "to some extent", "in part"
+    ],
+    "target": [
+      "可能", "或许", "也许", "大概", "约", "左右", "估计", "估算", "提示", "暗示",
+      "表明", "显示", "似乎", "看似", "看起来", "倾向", "往往", "通常", "一般",
+      "部分", "相对", "有所", "大致", "近似", "潜在", "有望", "或可", "推测", "假定", "据估"
+    ]
+  },
+  "strengthening": {
+    "label": "强化/断言",
+    "description": "原文使用明确断言/显著性强化的词汇时，译文应保留力度",
+    "source": [
+      "demonstrate", "demonstrates", "demonstrated", "prove", "proves", "proved",
+      "proven", "establish", "establishes", "established", "confirm", "confirms",
+      "confirmed", "significantly", "significantly higher", "significantly lower",
+      "clearly", "substantially", "markedly", "robustly", "strongly"
+    ],
+    "target": [
+      "证明", "证实", "确立", "确认", "表明", "显示", "显著", "明显", "大幅",
+      "清楚", "清晰", "稳健", "强烈", "有力", "实质"
+    ]
+  },
+  "causal": {
+    "label": "因果",
+    "description": "原文存在因果连接时，译文应保留因果标记，不应改成仅相关或并列",
+    "source": [
+      "because", "due to", "owing to", "therefore", "thus", "hence", "consequently",
+      "as a result", "result in", "results in", "resulted in", "resulting in",
+      "lead to", "leads to", "led to", "leading to", "cause", "causes", "caused",
+      "induce", "induces", "induced", "give rise to", "gives rise to", "contribute to",
+      "contributes to", "contributed to", "attributed to", "stem from", "stems from",
+      "stemmed from", "be attributed to", "drive", "drives", "driven by"
+    ],
+    "target": [
+      "因为", "由于", "因", "因此", "所以", "从而", "因而", "导致", "引起", "造成",
+      "致使", "归因", "源于", "源于", "促使", "带来", "使得", "进而", "结果", "驱动", "所致", "以至于"
+    ]
+  },
+  "contrast": {
+    "label": "转折/让步",
+    "description": "原文存在转折或让步关系时，译文应保留转折/让步标记",
+    "source": [
+      "however", "although", "though", "even though", "even if", "despite", "in spite of",
+      "whereas", "nevertheless", "nonetheless", "in contrast", "by contrast",
+      "on the other hand", "conversely", "but", "rather", "as opposed to"
+    ],
+    "target": [
+      "然而", "但", "不过", "尽管", "虽然", "虽", "即使", "即便", "相反", "相比之下",
+      "对比", "另一方面", "仍", "却", "而", "反之", "倒是", "哪怕"
+    ]
+  },
+  "restriction": {
+    "label": "范围/程度限定",
+    "description": "原文存在 only/at least/at most/up to 等限定条件时，译文应保留限定",
+    "source": [
+      "only", "solely", "exclusively", "merely", "at least", "at most", "up to",
+      "no more than", "no less than", "limited to", "restricted to", "as few as",
+      "as many as", "as early as", "as late as", "at baseline"
+    ],
+    "target": [
+      "仅", "只", "唯", "独", "至少", "至多", "不超过", "最多", "不少于", "上限",
+      "下限", "限于", "局限", "多达", "少至", "早在", "迟至", "基线"
+    ]
+  }
+}

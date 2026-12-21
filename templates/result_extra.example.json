@@ -1,0 +1,10 @@
+{
+  "_comment": "示例：把 case.json / task.md 要求的额外 output_contract 字段写入 work/result_extra.json；finalize.py 会自动合并到 result.json 顶层（核心安全字段不会被覆盖）。",
+  "translated_abstract": "（示例字段）若任务要求单独输出摘要译文，可放这里；否则删除本字段。",
+  "glossary_terms": [
+    {"source_term": "example term", "translation": "示例译名"}
+  ],
+  "contract_fields": {
+    "any_other_required_field": "（示例字段）其他任务命名字段；不存在的键请勿保留"
+  }
+}

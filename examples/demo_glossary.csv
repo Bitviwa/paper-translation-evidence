@@ -1,0 +1,16 @@
+source_term,translation,allowed_variants,forbidden_variants,case_sensitive,match_plural,notes,evidence
+BERT,BERT,,伯特,true,false,模型专名保留原文,title
+Pre-training,预训练,,预培训,false,false,,title
+fine-tuning,微调,微调的,精调,false,false,,abstract
+fine-tuned,微调,微调的,,false,false,,abstract
+masked language model,掩码语言模型,,掩蔽语言模型;遮蔽语言模型,false,true,,§1
+MLM,MLM,,掩码模型,true,false,缩写保留原文,§1
+next sentence prediction,下一句预测,,下句预测,false,false,,§1
+bidirectional,双向,,,false,false,,abstract
+Transformer,Transformer,,变换器,true,false,架构名保留原文,abstract
+representation,表示,,表征,false,true,,abstract
+language model,语言模型,,,false,true,,§1
+downstream,下游,,,false,false,,§1
+GLUE,GLUE,,,true,false,基准名保留原文,abstract
+feature-based,基于特征的,,特征式,false,false,,§1
+token,词元,词元级,令牌;标记,false,true,,§1

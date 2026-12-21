@@ -1,0 +1,65 @@
+{
+  "bilingual_translation": "见 outputs.bilingual_markdown / outputs.bilingual_alignment_tsv / outputs.bilingual_html_viewer（段号 S001–S009 逐段对齐；本文件为示例）",
+  "glossary_terms": [
+    {
+      "source_term": "BERT",
+      "translation": "BERT"
+    },
+    {
+      "source_term": "Pre-training",
+      "translation": "预训练"
+    },
+    {
+      "source_term": "fine-tuning",
+      "translation": "微调"
+    },
+    {
+      "source_term": "fine-tuned",
+      "translation": "微调"
+    },
+    {
+      "source_term": "masked language model",
+      "translation": "掩码语言模型"
+    },
+    {
+      "source_term": "MLM",
+      "translation": "MLM"
+    },
+    {
+      "source_term": "next sentence prediction",
+      "translation": "下一句预测"
+    },
+    {
+      "source_term": "bidirectional",
+      "translation": "双向"
+    },
+    {
+      "source_term": "Transformer",
+      "translation": "Transformer"
+    },
+    {
+      "source_term": "representation",
+      "translation": "表示"
+    },
+    {
+      "source_term": "language model",
+      "translation": "语言模型"
+    },
+    {
+      "source_term": "downstream",
+      "translation": "下游"
+    },
+    {
+      "source_term": "GLUE",
+      "translation": "GLUE"
+    },
+    {
+      "source_term": "feature-based",
+      "translation": "基于特征的"
+    },
+    {
+      "source_term": "token",
+      "translation": "词元"
+    }
+  ]
+}

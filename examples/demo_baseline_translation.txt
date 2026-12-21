@@ -1,0 +1,9 @@
+{"id": "S001", "translation": "BERT：面向语言理解的深度双向 Transformer 预训练模型"}
+{"id": "S002", "translation": "摘要"}
+{"id": "S003", "translation": "本文提出一种新的语言表征模型 BERT，它代表来自 Transformer 的双向编码器表征（Bidirectional Encoder Representations from Transformers）。与近期语言表征模型（Peters et al., 2018a; Radford et al., 2018）不同，BERT 通过联合条件化所有层中的左右上下文，从无标注文本中预训练深度双向表征。因此，预训练后的 BERT 模型只需增加一个输出层即可微调，从而在无需大量任务特定架构修改的情况下，为问答、语言推断等广泛任务构建最先进的模型。"}
+{"id": "S004", "translation": "BERT 概念简单但经验性能强大。它在 11 项自然语言处理任务上取得新的最优结果，例如将 GLUE 分数推至 80.5%（绝对提升 7.7%），MultiNLI 准确率提升至 86.7%（绝对提升 4.6%），SQuAD v1.1 问答测试 F1 提升至 93.2（绝对提升 1.5），以及 SQuAD v2.0 测试 F1 提升至 83.1（绝对提升 5.1）。"}
+{"id": "S005", "translation": "1 引言"}
+{"id": "S006", "translation": "语言模型预训练已被证明能够有效改进许多自然语言处理任务（Dai and Le, 2015; Peters et al., 2018a; Radford et al., 2018; Howard and Ruder, 2018）。这些任务既包括句子级任务，如自然语言推断（Bowman et al., 2015; Williams et al., 2018）与释义（Dolan and Brockett, 2005），旨在通过整体分析句子来预测句子间关系；也包括 token 级任务，如命名实体识别和问答，模型需要在 token 级别输出细粒度结果（Tjong Kim Sang and De Meulder, 2003; Rajpurkar et al., 2016）。"}
+{"id": "S007", "translation": "将预训练语言表征应用于下游任务已有两种策略：基于特征的方法与微调。基于特征的方法如 ELMo（Peters et al., 2018a）使用任务特定架构，将预训练表征作为额外特征。微调方法如生成式预训练 Transformer（OpenAI GPT）（Radford et al., 2018）引入极少的任务特定参数，仅需微调全部预训练参数即可在下游任务上训练。两种方法在预训练阶段共享相同目标函数，均使用单向语言模型学习通用语言表征。"}
+{"id": "S008", "translation": "我们认为现有技术限制了预训练表征的能力，尤其对微调方法而言。主要局限在于标准语言模型是单向的，这限制了预训练期间可选的架构。例如 OpenAI GPT 采用从左到右架构，每个 token 只能关注 Transformer 自注意力层中之前的 token（Vaswani et al., 2017）。这类限制对句子级任务是次优的，将其用于问答等 token 级任务时可能非常有害，因为这类任务必须融合双向上下文。"}
+{"id": "S009", "translation": "本文通过提出 BERT（Transformer 的双向编码器表征）改进了基于微调的方法。BERT 采用受完形填空任务（Taylor, 1953）启发的“掩码语言模型”（MLM）预训练目标，缓解了上述单向性限制。掩码语言模型会随机掩盖输入中的部分 token，目标是仅根据上下文预测被掩盖词的原始词表 id。与从左到右的语言模型预训练不同，MLM 目标使表征能融合左右上下文，从而允许预训练深度双向 Transformer。除掩码语言模型外，我们还使用“下一句预测”任务联合预训练文本对表征。本文贡献如下："}

@@ -1,0 +1,26 @@
+source_term,translation,allowed_variants,forbidden_variants,case_sensitive,match_plural,notes,evidence
+# 可选种子：仅通用学术/方法学高频词。使用前复制为 work/glossary.csv，按本领域与 task.md 约束增删；不要整表盲用。,,,,,,,
+state-of-the-art,最先进的,,,false,false,通用学术,seed
+baseline,基线,,,false,true,通用学术,seed
+ablation study,消融实验,,,false,true,通用学术（机器学习）,seed
+statistically significant,统计显著,,,false,false,通用学术,seed
+confidence interval,置信区间,,,false,true,通用学术,seed
+standard deviation,标准差,,,false,true,通用学术,seed
+sample size,样本量,,,false,true,通用学术,seed
+control group,对照组,,,false,true,通用学术,seed
+experimental group,实验组,,,false,true,通用学术,seed
+reproducibility,可复现性,,,false,false,通用学术,seed
+generalization,泛化,,泛化性,false,false,通用学术,seed
+overfitting,过拟合,,,false,false,通用学术,seed
+hyperparameter,超参数,,,false,true,通用学术,seed
+preprocessing,预处理,,,false,false,通用学术,seed
+feature extraction,特征提取,,,false,false,通用学术,seed
+evaluation metric,评价指标,,,false,true,通用学术,seed
+literature review,文献综述,,,false,true,通用学术,seed
+peer review,同行评审,,,false,false,通用学术,seed
+hypothesis,假设,,假说,false,true,通用学术,seed
+limitation,局限性,,,false,true,通用学术,seed
+robustness,鲁棒性,,稳健性,false,false,通用学术（按领域二选一后删去另一译法）,seed
+benchmark,基准测试,,,false,true,通用学术,seed
+framework,框架,,,false,true,通用学术,seed
+methodology,方法论,,,false,false,通用学术,seed

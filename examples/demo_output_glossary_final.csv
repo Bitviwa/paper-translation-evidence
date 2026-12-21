@@ -1,0 +1,16 @@
+﻿source_term,translation,allowed_variants,forbidden_variants,case_sensitive,match_plural,occurrences,segments_with_term,compliant_segments,consistency_rate,sample_locators,notes
+BERT,BERT,,伯特,true,false,7,4,4,1.0,p.1 · title | p.1 · §Abstract · ¶1 | p.1 · §Abstract · ¶2,模型专名保留原文
+Pre-training,预训练,,预培训,false,false,6,5,5,1.0,p.1 · title | p.1 · §Introduction · ¶1 | p.1 · §Introduction · ¶2,
+fine-tuning,微调,微调的,精调,false,false,6,3,3,1.0,p.1 · §Introduction · ¶2 | p.1 · §Introduction · ¶3 | p.1 · §Introduction · ¶4,
+fine-tuned,微调,微调的,,false,false,1,1,1,1.0,p.1 · §Abstract · ¶1,
+masked language model,掩码语言模型,,掩蔽语言模型;遮蔽语言模型,false,true,3,1,1,1.0,p.1 · §Introduction · ¶4,
+MLM,MLM,,掩码模型,true,false,2,1,1,1.0,p.1 · §Introduction · ¶4,缩写保留原文
+next sentence prediction,下一句预测,,下句预测,false,false,1,1,1,1.0,p.1 · §Introduction · ¶4,
+bidirectional,双向,,,false,false,5,3,3,1.0,p.1 · title | p.1 · §Abstract · ¶1 | p.1 · §Introduction · ¶4,
+Transformer,Transformer,,变换器,true,false,3,3,3,1.0,p.1 · §Introduction · ¶2 | p.1 · §Introduction · ¶3 | p.1 · §Introduction · ¶4,架构名保留原文
+representation,表示,,表征,false,true,11,4,4,1.0,p.1 · §Abstract · ¶1 | p.1 · §Introduction · ¶2 | p.1 · §Introduction · ¶3,
+language model,语言模型,,,false,true,7,4,4,1.0,p.1 · §Introduction · ¶1 | p.1 · §Introduction · ¶2 | p.1 · §Introduction · ¶3,
+downstream,下游,,,false,false,2,1,1,1.0,p.1 · §Introduction · ¶2,
+GLUE,GLUE,,,true,false,1,1,1,1.0,p.1 · §Abstract · ¶2,基准名保留原文
+feature-based,基于特征的,,特征式,false,false,2,1,1,1.0,p.1 · §Introduction · ¶2,
+token,词元,词元级,令牌;标记,false,true,6,3,3,1.0,p.1 · §Introduction · ¶1 | p.1 · §Introduction · ¶3 | p.1 · §Introduction · ¶4,
